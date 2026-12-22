@@ -27,6 +27,7 @@ export async function syncNativeStatusBar(hexColor: string, isDarkSurface: boole
     if (/^#[0-9a-fA-F]{6}$/.test(hexColor)) {
       await StatusBar.setBackgroundColor({ color: hexColor });
     }
+    await StatusBar.setOverlaysWebView({ overlay: false });
     await StatusBar.setStyle({ style: isDarkSurface ? Style.Dark : Style.Light });
   } catch {
     // Ignore when plugin unavailable

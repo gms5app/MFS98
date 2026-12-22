@@ -1,8 +1,13 @@
 import { initializeApp } from 'firebase/app';
+import { Capacitor } from '@capacitor/core';
 import {
   getAuth,
   GoogleAuthProvider,
+  browserLocalPersistence,
+  setPersistence,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signOut as fbSignOut,
   onAuthStateChanged,
   type User,
@@ -42,6 +47,19 @@ import type {
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
+
+// Persist Google sign-in reliably across Android WebView restarts
+setPersistence(auth, browserLocalPersistence).catch(() => {});
+
+export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
+export const FIREBASE_AUTH_CONSOLE_URL = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/authentication/settings`;
+
+export function getCurrentAuthHost(): string {
+  if (typeof window !== 'undefined' && window.location?.hostname) {
+    return window.location.hostname;
+  }
+  return 'localhost';
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -107,31 +125,95 @@ export async function testConnection(): Promise<boolean> {
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-export async function signInWithGoogle(): Promise<User> {
+export class AuthActionError extends Error {
+  code: string;
+  host: string;
+  constructor(code: string, message: string, host = getCurrentAuthHost()) {
+    super(message);
+    this.name = 'AuthActionError';
+    this.code = code;
+    this.host = host;
+  }
+}
+
+function normalizeAuthError(err: unknown): AuthActionError {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code: unknown }).code)
+      : '';
+  const message = err instanceof Error ? err.message : String(err);
+  const host = getCurrentAuthHost();
+
+  if (code === 'auth/unauthorized-domain' || message.includes('auth/unauthorized-domain')) {
+    return new AuthActionError(
+      'auth/unauthorized-domain',
+      `Domain "${host}" is not authorized in Firebase Auth (${firebaseConfig.projectId}).`,
+      host
+    );
+  }
+  if (code === 'auth/popup-blocked') {
+    return new AuthActionError(
+      'auth/popup-blocked',
+      'Sign-in popup was blocked. Allow popups or open MFS98 in Chrome to sign in.',
+      host
+    );
+  }
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return new AuthActionError(
+      'auth/popup-closed-by-user',
+      'Sign-in was cancelled before finishing. Please try again.',
+      host
+    );
+  }
+  if (
+    code === 'auth/operation-not-supported-in-this-environment' ||
+    message.includes('disallowed_useragent')
+  ) {
+    return new AuthActionError(
+      'auth/disallowed-useragent',
+      'Google blocks sign-in inside embedded Android WebViews. Open MFS98 in Chrome (Install App / PWA) to link your Google account.',
+      host
+    );
+  }
+  if (code === 'auth/network-request-failed') {
+    return new AuthActionError(
+      'auth/network-request-failed',
+      'Network error while connecting to Google. Check your internet connection and try again.',
+      host
+    );
+  }
+  return new AuthActionError(code || 'auth/unknown', message, host);
+}
+
+export async function completeGoogleRedirectSignIn(): Promise<User | null> {
   try {
+    const result = await getRedirectResult(auth);
+    return result?.user ?? null;
+  } catch (err) {
+    throw normalizeAuthError(err);
+  }
+}
+
+export async function signInWithGoogle(): Promise<User | null> {
+  try {
+    await setPersistence(auth, browserLocalPersistence).catch(() => {});
     const result = await signInWithPopup(auth, googleProvider);
     return result.user;
   } catch (err: unknown) {
-    const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code: unknown }).code) : '';
-    const message = err instanceof Error ? err.message : String(err);
-    if (code === 'auth/unauthorized-domain' || message.includes('auth/unauthorized-domain')) {
-      const host = typeof window !== 'undefined' && window.location?.hostname ? window.location.hostname : 'localhost';
-      throw new Error(
-        `Domain "${host}" is not authorized in Firebase Auth. Open Firebase Console (${firebaseConfig.projectId}) → Authentication → Settings → Authorized domains → add "${host}".`
-      );
+    const normalized = normalizeAuthError(err);
+    // On native Android WebView, fall back to redirect when popup is blocked or unsupported
+    if (
+      Capacitor.isNativePlatform() &&
+      (normalized.code === 'auth/popup-blocked' || normalized.code === 'auth/disallowed-useragent')
+    ) {
+      try {
+        await signInWithRedirect(auth, googleProvider);
+        return null;
+      } catch (redirectErr) {
+        throw normalizeAuthError(redirectErr);
+      }
     }
-    if (code === 'auth/popup-blocked') {
-      throw new Error('Sign-in popup was blocked. Allow popups or open MFS98 in Chrome to sign in.');
-    }
-    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-      throw new Error('Sign-in was cancelled before finishing. Please try again.');
-    }
-    if (code === 'auth/operation-not-supported-in-this-environment' || message.includes('disallowed_useragent')) {
-      throw new Error(
-        'Google Sign-In is restricted inside this embedded WebView. Open MFS98 in Chrome (Install App / PWA) or enable native Android Google Sign-In.'
-      );
-    }
-    throw err;
+    throw normalized;
   }
 }
 

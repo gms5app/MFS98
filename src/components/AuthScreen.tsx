@@ -1,6 +1,8 @@
-import { ShieldCheck, Globe2, Users, BookOpen } from 'lucide-react';
+import { useState } from 'react';
+import { ShieldCheck, Globe2, Users, BookOpen, Copy, Check, ExternalLink } from 'lucide-react';
 import type { MfsStrings } from '../lib/i18n';
 import type { LanguageCode } from '../types/mfs';
+import { FIREBASE_AUTH_CONSOLE_URL, getCurrentAuthHost } from '../lib/firebase';
 import { MFS_COURTYARD_URL, MfsLogo } from './MfsPrimitives';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -11,6 +13,7 @@ export function AuthScreen({
   onSignIn,
   isSigningIn,
   error,
+  errorCode,
   onOpenCeoLogin,
   onBrowseOffline,
   builtInCount = 170,
@@ -21,14 +24,39 @@ export function AuthScreen({
   onSignIn: () => void;
   isSigningIn: boolean;
   error: string | null;
+  errorCode?: string | null;
   onOpenCeoLogin: () => void;
   onBrowseOffline?: () => void;
   builtInCount?: number;
 }) {
+  const [copiedHost, setCopiedHost] = useState(false);
+  const authHost = getCurrentAuthHost();
+  const isUnauthorizedDomain =
+    errorCode === 'auth/unauthorized-domain' ||
+    Boolean(error && (error.includes('unauthorized-domain') || error.includes('not authorized in Firebase Auth')));
+  const isDisallowedWebView =
+    errorCode === 'auth/disallowed-useragent' ||
+    Boolean(error && error.toLowerCase().includes('webview'));
+
+  const handleCopyHost = async () => {
+    try {
+      await navigator.clipboard.writeText(authHost);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = authHost;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setCopiedHost(true);
+    setTimeout(() => setCopiedHost(false), 2000);
+  };
+
   return (
     <div dir={strings.dir} className="min-h-screen bg-[var(--mfs-bg)] text-[var(--mfs-text)] flex flex-col lg:flex-row">
       {/* Left Visual Panel */}
-      <div className="relative lg:w-1/2 min-h-[220px] lg:min-h-screen overflow-hidden flex flex-col justify-between p-5 sm:p-10 text-white">
+      <div className="relative lg:w-1/2 min-h-[210px] lg:min-h-screen overflow-hidden flex flex-col justify-between p-5 pt-6 sm:p-10 text-white">
         <img
           src={MFS_COURTYARD_URL}
           alt="Traditional heritage courtyard archway"
@@ -103,13 +131,81 @@ export function AuthScreen({
             Sign in with your Google account to unlock your private cloud family directory, encrypted per-account records, lineage tree, ledger, notes, marriages, events, and Gemini AI tools.
           </p>
 
-          {error && (
+          {error && isUnauthorizedDomain && (
+            <div className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-950 space-y-2.5">
+              <div className="font-bold">
+                {language === 'ur'
+                  ? `گوگل لاگ ان کے لیے "${authHost}" کو اجازت دیں`
+                  : language === 'sd'
+                  ? `گوگل لاگ ان لاءِ "${authHost}" کي اجازت ڏيو`
+                  : `Allow "${authHost}" in Firebase Auth`}
+              </div>
+              <p className="text-[11px] leading-relaxed">
+                {language === 'ur'
+                  ? 'نیچے Firebase Console کھولیں، پھر Authentication ← Settings ← Authorized domains میں جا کر نیچے دیا گیا نام شامل کریں اور محفوظ کریں۔'
+                  : language === 'sd'
+                  ? 'هيٺ Firebase Console کوليو، پوءِ Authentication ← Settings ← Authorized domains ۾ وڃي هيٺ ڏنل نالو شامل ڪريو ۽ محفوظ ڪريو.'
+                  : 'Open Firebase Console below, go to Authentication → Settings → Authorized domains, add the domain below, and tap Save.'}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyHost}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-amber-400 bg-white px-3 text-xs font-bold text-amber-900"
+                >
+                  {copiedHost ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5" />}
+                  <span>
+                    {copiedHost
+                      ? language === 'ur' ? 'کاپی ہو گیا' : language === 'sd' ? 'ڪاپي ٿي ويو' : 'Copied!'
+                      : language === 'ur' ? `"${authHost}" کاپی کریں` : language === 'sd' ? `"${authHost}" ڪاپي ڪريو` : `Copy "${authHost}"`}
+                  </span>
+                </button>
+                <a
+                  href={FIREBASE_AUTH_CONSOLE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#064E3B] px-3 text-xs font-bold text-white"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>
+                    {language === 'ur' ? 'Firebase Console کھولیں' : language === 'sd' ? 'Firebase Console کوليو' : 'Open Firebase Console'}
+                  </span>
+                </a>
+              </div>
+            </div>
+          )}
+
+          {error && !isUnauthorizedDomain && (
             <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs leading-relaxed font-medium text-red-700 break-words">
-              {error}
+              {isDisallowedWebView
+                ? language === 'ur'
+                  ? 'گوگل اس APK کے اندر براہِ راست لاگ ان بلاک کرتا ہے۔ اپنا اکاؤنٹ لنک کرنے کے لیے MFS98 کو Chrome براؤزر میں کھولیں، یا نیچے فیملی ڈائریکٹری آف لائن استعمال کریں۔'
+                  : language === 'sd'
+                  ? 'گوگل هن APK اندر سڌو لاگ ان بلاڪ ڪري ٿو. اڪائونٽ لنڪ ڪرڻ لاءِ MFS98 کي Chrome برائوزر ۾ کوليو، يا هيٺ خانداني ڊائريڪٽري آف لائن استعمال ڪريو.'
+                  : error
+                : error}
             </div>
           )}
 
           <div className="mt-6 flex flex-col gap-3">
+            {onBrowseOffline && (
+              <button
+                type="button"
+                data-testid="browse_offline_directory"
+                onClick={onBrowseOffline}
+                className="min-h-[48px] w-full rounded-full bg-[#064E3B] px-5 text-sm font-bold text-white hover:bg-[#087A50] transition-colors flex items-center justify-center gap-2 shadow-sm"
+              >
+                <Users className="h-4 w-4 text-[#F0D98A]" />
+                <span>
+                  {language === 'ur'
+                    ? `فیملی ڈائریکٹری کھولیں (${builtInCount} اراکین)`
+                    : language === 'sd'
+                    ? `خانداني ڊائريڪٽري کوليو (${builtInCount} ميمبر)`
+                    : `Open Family Directory (${builtInCount} Members)`}
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
               data-testid="google_sign_in"
@@ -123,7 +219,7 @@ export function AuthScreen({
                 <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
                 <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
               </svg>
-              <span>{isSigningIn ? 'Signing in...' : strings.signInWithGoogle}</span>
+              <span>{isSigningIn ? (language === 'ur' ? 'سائن ان ہو رہا ہے...' : language === 'sd' ? 'سائن ان ٿي رهيو آهي...' : 'Signing in...') : strings.signInWithGoogle}</span>
             </button>
 
             <button
@@ -135,24 +231,6 @@ export function AuthScreen({
               <ShieldCheck className="h-4 w-4 text-[#A8831F]" />
               <span>{strings.ceoLoginShortcut}</span>
             </button>
-
-            {onBrowseOffline && (
-              <button
-                type="button"
-                data-testid="browse_offline_directory"
-                onClick={onBrowseOffline}
-                className="min-h-[48px] w-full rounded-full border border-[#087A50]/35 bg-[#087A50]/10 px-5 text-sm font-bold text-[#064E3B] dark:text-[#6EE7B7] hover:bg-[#087A50]/15 transition-colors flex items-center justify-center gap-2"
-              >
-                <Users className="h-4 w-4" />
-                <span>
-                  {language === 'ur'
-                    ? `فیملی ڈائریکٹری کھولیں (${builtInCount} اراکین)`
-                    : language === 'sd'
-                    ? `خانداني ڊائريڪٽري کوليو (${builtInCount} ميمبر)`
-                    : `Open Family Directory (${builtInCount} Members)`}
-                </span>
-              </button>
-            )}
 
             <PWAInstallButton strings={strings} variant="button" />
           </div>

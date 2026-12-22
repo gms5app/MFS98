@@ -37,7 +37,9 @@ import { getUpcomingBirthdays } from './lib/familyStats';
 import { translateMemberText } from './lib/memberI18n';
 import { MFS98_BACKUP_MEMBERS } from './data/mfs98BackupMembers';
 import {
+  AuthActionError,
   batchImportMembers,
+  completeGoogleRedirectSignIn,
   fetchOrCreateProfile,
   listMembers,
   logAuditAction,
@@ -113,6 +115,7 @@ function Mfs98App() {
   const [user, setUser] = useState<User | null>(null);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authErrorCode, setAuthErrorCode] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(true);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [members, setMembers] = useState<FamilyMember[]>([]);
@@ -232,6 +235,15 @@ function Mfs98App() {
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
 
+    completeGoogleRedirectSignIn().catch((err) => {
+      if (err instanceof AuthActionError) {
+        setAuthErrorCode(err.code);
+        setAuthError(err.message);
+      } else if (err) {
+        setAuthError(err instanceof Error ? err.message : String(err));
+      }
+    });
+
     const unsub = subscribeAuth(async (signedInUser) => {
       setUser(signedInUser);
       setAuthReady(true);
@@ -290,10 +302,16 @@ function Mfs98App() {
   const handleSignIn = async () => {
     setIsSigningIn(true);
     setAuthError(null);
+    setAuthErrorCode(null);
     try {
       await signInWithGoogle();
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Sign-in was cancelled or blocked.');
+      if (err instanceof AuthActionError) {
+        setAuthErrorCode(err.code);
+        setAuthError(err.message);
+      } else {
+        setAuthError(err instanceof Error ? err.message : 'Sign-in was cancelled or blocked.');
+      }
     } finally {
       setIsSigningIn(false);
     }
@@ -421,6 +439,7 @@ function Mfs98App() {
         onSignIn={handleSignIn}
         isSigningIn={isSigningIn}
         error={authError}
+        errorCode={authErrorCode}
         onOpenCeoLogin={() => setShowCeoWhenSignedOut(true)}
         onBrowseOffline={() => {
           setOfflineMode(true);
