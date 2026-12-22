@@ -108,8 +108,31 @@ const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export async function signInWithGoogle(): Promise<User> {
-  const result = await signInWithPopup(auth, googleProvider);
-  return result.user;
+  try {
+    const result = await signInWithPopup(auth, googleProvider);
+    return result.user;
+  } catch (err: unknown) {
+    const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code: unknown }).code) : '';
+    const message = err instanceof Error ? err.message : String(err);
+    if (code === 'auth/unauthorized-domain' || message.includes('auth/unauthorized-domain')) {
+      const host = typeof window !== 'undefined' && window.location?.hostname ? window.location.hostname : 'localhost';
+      throw new Error(
+        `Domain "${host}" is not authorized in Firebase Auth. Open Firebase Console (${firebaseConfig.projectId}) → Authentication → Settings → Authorized domains → add "${host}".`
+      );
+    }
+    if (code === 'auth/popup-blocked') {
+      throw new Error('Sign-in popup was blocked. Allow popups or open MFS98 in Chrome to sign in.');
+    }
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      throw new Error('Sign-in was cancelled before finishing. Please try again.');
+    }
+    if (code === 'auth/operation-not-supported-in-this-environment' || message.includes('disallowed_useragent')) {
+      throw new Error(
+        'Google Sign-In is restricted inside this embedded WebView. Open MFS98 in Chrome (Install App / PWA) or enable native Android Google Sign-In.'
+      );
+    }
+    throw err;
+  }
 }
 
 export async function signOutUser(): Promise<void> {

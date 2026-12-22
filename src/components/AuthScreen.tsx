@@ -24,7 +24,7 @@ export function AuthScreen({
   return (
     <div dir={strings.dir} className="min-h-screen bg-[var(--mfs-bg)] text-[var(--mfs-text)] flex flex-col lg:flex-row">
       {/* Left Visual Panel */}
-      <div className="relative lg:w-1/2 min-h-[260px] lg:min-h-screen overflow-hidden flex flex-col justify-between p-6 sm:p-10 text-white">
+      <div className="relative lg:w-1/2 min-h-[220px] lg:min-h-screen overflow-hidden flex flex-col justify-between p-5 sm:p-10 text-white">
         <img
           src={MFS_COURTYARD_URL}
           alt="Traditional heritage courtyard archway"
@@ -33,22 +33,22 @@ export function AuthScreen({
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#064E3B]/95 via-[#064E3B]/70 to-[#011A9C]/35" />
 
-        <div className="relative z-10 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <MfsLogo size={48} />
-            <div>
-              <div className="text-xl font-extrabold tracking-tight text-white">{strings.appName}</div>
-              <div className="text-xs text-[#F0D98A]">{strings.appSubtitle}</div>
+        <div className="relative z-10 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <MfsLogo size={42} />
+            <div className="min-w-0">
+              <div className="truncate text-lg font-extrabold tracking-tight text-white">{strings.appName}</div>
+              <div className="truncate text-[11px] text-[#F0D98A]">{strings.appSubtitle}</div>
             </div>
           </div>
 
-          <div className="flex items-center gap-1 rounded-xl bg-black/25 p-1 backdrop-blur-sm">
+          <div className="flex shrink-0 items-center gap-1 rounded-xl bg-black/25 p-1 backdrop-blur-sm">
             {(['en', 'ur', 'sd'] as LanguageCode[]).map((code) => (
               <button
                 key={code}
                 type="button"
                 onClick={() => onChangeLanguage(code)}
-                className={`min-h-[36px] min-w-[40px] rounded-lg px-2.5 text-xs font-bold uppercase transition-colors ${
+                className={`min-h-[34px] min-w-[36px] rounded-lg px-2 text-xs font-bold uppercase transition-colors ${
                   language === code ? 'bg-[#D9B44A] text-[#064E3B]' : 'text-white/90 hover:bg-white/10'
                 }`}
               >
@@ -58,14 +58,14 @@ export function AuthScreen({
           </div>
         </div>
 
-        <div className="relative z-10 mt-10 max-w-lg">
-          <h1 className="text-3xl sm:text-4xl font-extrabold leading-tight tracking-tight text-balance">
+        <div className="relative z-10 mt-6 lg:mt-10 max-w-lg">
+          <h1 className="text-2xl sm:text-4xl font-extrabold leading-tight tracking-tight text-balance">
             {strings.signInTitle}
           </h1>
-          <p className="mt-3 text-sm sm:text-base leading-relaxed text-white/90">
+          <p className="mt-2.5 text-sm sm:text-base leading-relaxed text-white/90">
             {strings.signInSubtitle}
           </p>
-          <div className="mt-6 grid grid-cols-3 gap-4 border-t border-white/20 pt-5 text-xs text-white/90">
+          <div className="mt-5 grid grid-cols-3 gap-3 border-t border-white/20 pt-4 text-xs text-white/90">
             <div className="flex flex-col gap-1.5">
               <Users className="h-4 w-4 text-[#F0D98A]" />
               <span className="font-semibold">Family Directory</span>
@@ -83,24 +83,24 @@ export function AuthScreen({
       </div>
 
       {/* Right Auth Card */}
-      <div className="flex flex-1 items-center justify-center p-6 sm:p-12">
-        <div className="w-full max-w-md rounded-3xl border border-[var(--mfs-border)] bg-[var(--mfs-surface)] p-8 shadow-sm">
+      <div className="flex flex-1 items-center justify-center p-4 sm:p-10 pb-8">
+        <div className="w-full max-w-md rounded-3xl border border-[var(--mfs-border)] bg-[var(--mfs-surface)] p-6 sm:p-8 shadow-sm">
           <div className="flex items-center gap-3.5">
-            <MfsLogo size={52} />
+            <MfsLogo size={48} />
             <div>
               <h2 className="text-2xl font-extrabold tracking-tight text-[var(--mfs-text)]">{strings.appName}</h2>
               <p className="text-xs font-medium text-[var(--mfs-text-muted)]">{strings.ceoName}</p>
             </div>
           </div>
 
-          <div className="mt-6 h-px w-full bg-[var(--mfs-border)]" />
+          <div className="mt-5 h-px w-full bg-[var(--mfs-border)]" />
 
-          <p className="mt-6 text-sm leading-relaxed text-[var(--mfs-text-muted)]">
+          <p className="mt-5 text-sm leading-relaxed text-[var(--mfs-text-muted)]">
             Sign in with your Google account to unlock your private cloud family directory, encrypted per-account records, lineage tree, ledger, notes, marriages, events, and Gemini AI tools.
           </p>
 
           {error && (
-            <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700">
+            <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs leading-relaxed font-medium text-red-700 break-words">
               {error}
             </div>
           )}
