@@ -60,6 +60,12 @@ import { FamilyChatView, ProfileView } from './components/ChatAndProfileViews';
 import { SettingsView } from './components/SettingsView';
 import { AdminPanelView, CeoLoginView } from './components/AdminCeoViews';
 import { InstallAndroidBanner, OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
+import {
+  hideNativeSplash,
+  registerAndroidBackButton,
+  subscribeNativeNetwork,
+  syncNativeStatusBar,
+} from './lib/capacitorBridge';
 
 const SETTINGS_KEY = 'mfs98_settings_v1';
 
@@ -162,8 +168,53 @@ function Mfs98App() {
     if (theme.isDark) root.classList.add('dark');
     else root.classList.remove('dark');
 
+    syncNativeStatusBar(settings.headerStartHex || theme.primary, true);
+
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
   }, [settings, theme, strings.dir]);
+
+  // Hide native Android splash screen once auth readiness settles
+  useEffect(() => {
+    if (authReady) {
+      hideNativeSplash();
+    }
+  }, [authReady]);
+
+  // Handle Android hardware Back button cleanly across drawers, popovers, and routes
+  useEffect(() => {
+    return registerAndroidBackButton(() => {
+      if (drawerOpen) {
+        setDrawerOpen(false);
+        return true;
+      }
+      if (notifOpen) {
+        setNotifOpen(false);
+        return true;
+      }
+      if (!user && showCeoWhenSignedOut) {
+        setShowCeoWhenSignedOut(false);
+        return true;
+      }
+      if (route === 'member_detail') {
+        setRoute('members');
+        return true;
+      }
+      if (route === 'add' && editingMember) {
+        setEditingMember(null);
+        setRoute('member_detail');
+        return true;
+      }
+      if (route === 'ceo_login') {
+        setRoute('settings');
+        return true;
+      }
+      if (route !== 'home') {
+        setRoute('home');
+        return true;
+      }
+      return false;
+    });
+  }, [drawerOpen, notifOpen, route, editingMember, user, showCeoWhenSignedOut]);
 
   useEffect(() => {
     testConnection().then(setIsOnline);
@@ -195,8 +246,11 @@ function Mfs98App() {
       }
     });
 
+    const unsubNetwork = subscribeNativeNetwork((connected) => setIsOnline(connected));
+
     return () => {
       unsub();
+      unsubNetwork();
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
     };
