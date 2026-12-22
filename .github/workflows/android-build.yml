@@ -12,6 +12,7 @@ jobs:
   build-android:
     name: Build Debug APK, Release APK & Play Store AAB
     runs-on: ubuntu-latest
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
@@ -28,10 +29,15 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Setup Android SDK
+      - name: Setup Android SDK (API 35)
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
-      - name: Install dependencies
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses > /dev/null || true
+
+      - name: Install project dependencies
         run: |
           if [ -f package-lock.json ]; then
             npm ci
@@ -39,11 +45,15 @@ jobs:
             npm install --no-audit --no-fund
           fi
 
-      - name: Build web app
-        run: npm run build
+      - name: Build web application
+        run: |
+          npm run build
+          test -s dist/index.html
 
       - name: Sync Capacitor Android project
-        run: npx cap sync android
+        run: |
+          npx cap sync android
+          test -s android/app/src/main/assets/public/index.html
 
       - name: Decode release keystore (optional)
         id: keystore
@@ -56,55 +66,85 @@ jobs:
             echo "path=${{ runner.temp }}/mfs98-release.jks" >> "$GITHUB_OUTPUT"
           else
             echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "path=" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Make Gradle wrapper executable
         run: chmod +x android/gradlew
 
-      - name: Build Debug APK (app-debug.apk)
+      - name: Build Debug APK (assembleDebug)
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
 
-      - name: Build Release APK & Play Store AAB
+      - name: Build Release APK (assembleRelease)
         working-directory: android
         env:
           MFS98_KEYSTORE_PATH: ${{ steps.keystore.outputs.path }}
           MFS98_KEYSTORE_PASSWORD: ${{ secrets.MFS98_KEYSTORE_PASSWORD }}
           MFS98_KEY_ALIAS: ${{ secrets.MFS98_KEY_ALIAS }}
           MFS98_KEY_PASSWORD: ${{ secrets.MFS98_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease bundleRelease --no-daemon
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
 
-      - name: Rename and report artifact sizes
+      - name: Build Release AAB (bundleRelease)
+        working-directory: android
+        env:
+          MFS98_KEYSTORE_PATH: ${{ steps.keystore.outputs.path }}
+          MFS98_KEYSTORE_PASSWORD: ${{ secrets.MFS98_KEYSTORE_PASSWORD }}
+          MFS98_KEY_ALIAS: ${{ secrets.MFS98_KEY_ALIAS }}
+          MFS98_KEY_PASSWORD: ${{ secrets.MFS98_KEY_PASSWORD }}
+        run: ./gradlew bundleRelease --no-daemon --stacktrace
+
+      - name: Verify non-empty outputs and summarize sizes
         run: |
           mkdir -p build-artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk build-artifacts/MFS98-app-debug.apk
-          if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
-            cp android/app/build/outputs/apk/release/app-release.apk build-artifacts/MFS98-app-release.apk
-          elif [ -f android/app/build/outputs/apk/release/app-release-unsigned.apk ]; then
-            cp android/app/build/outputs/apk/release/app-release-unsigned.apk build-artifacts/MFS98-app-release-unsigned.apk
+          DEBUG_APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          RELEASE_SIGNED_APK="android/app/build/outputs/apk/release/app-release.apk"
+          RELEASE_UNSIGNED_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          RELEASE_AAB="android/app/build/outputs/bundle/release/app-release.aab"
+
+          test -s "$DEBUG_APK"
+          cp "$DEBUG_APK" build-artifacts/MFS98.apk
+          cp "$DEBUG_APK" build-artifacts/app-debug.apk
+
+          if [ -s "$RELEASE_SIGNED_APK" ]; then
+            cp "$RELEASE_SIGNED_APK" build-artifacts/app-release.apk
+            RELEASE_LABEL="app-release.apk (signed)"
+          elif [ -s "$RELEASE_UNSIGNED_APK" ]; then
+            cp "$RELEASE_UNSIGNED_APK" build-artifacts/app-release-unsigned.apk
+            RELEASE_LABEL="app-release-unsigned.apk (unsigned)"
+          else
+            echo "ERROR: Release APK not found!"
+            exit 1
           fi
-          if [ -f android/app/build/outputs/bundle/release/app-release.aab ]; then
-            cp android/app/build/outputs/bundle/release/app-release.aab build-artifacts/MFS98-app-release.aab
-          fi
+
+          test -s "$RELEASE_AAB"
+          cp "$RELEASE_AAB" build-artifacts/app-release.aab
+
+          echo "## MFS98 Android Build Output" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Debug APK (install directly on phone):** \`MFS98.apk\` / \`app-debug.apk\` ($(du -h build-artifacts/app-debug.apk | cut -f1))" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Release APK:** \`$RELEASE_LABEL\` ($(du -h build-artifacts/app-release*.apk | cut -f1))" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Play Store Bundle:** \`app-release.aab\` ($(du -h build-artifacts/app-release.aab | cut -f1))" >> "$GITHUB_STEP_SUMMARY"
           ls -lh build-artifacts/
 
-      - name: Upload Debug APK Artifact
+      - name: Upload MFS98 Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MFS98-app-debug-apk
-          path: build-artifacts/MFS98-app-debug.apk
+          name: MFS98-debug-apk
+          path: |
+            build-artifacts/MFS98.apk
+            build-artifacts/app-debug.apk
           if-no-files-found: error
 
-      - name: Upload Release APK Artifact
+      - name: Upload MFS98 Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MFS98-app-release-apk
-          path: build-artifacts/MFS98-app-release*.apk
+          name: MFS98-release-apk
+          path: build-artifacts/app-release*.apk
           if-no-files-found: error
 
-      - name: Upload Play Store AAB Artifact
+      - name: Upload MFS98 Play Store AAB Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MFS98-app-release-aab
-          path: build-artifacts/MFS98-app-release.aab
+          name: MFS98-release-aab
+          path: build-artifacts/app-release.aab
           if-no-files-found: error

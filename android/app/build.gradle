@@ -16,11 +16,12 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    def releaseKeystorePath = System.getenv("MFS98_KEYSTORE_PATH")
+    def hasReleaseKeystore = releaseKeystorePath != null && !releaseKeystorePath.trim().isEmpty() && file(releaseKeystorePath).exists()
     signingConfigs {
         release {
-            def keystorePath = System.getenv("MFS98_KEYSTORE_PATH")
-            if (keystorePath) {
-                storeFile file(keystorePath)
+            if (hasReleaseKeystore) {
+                storeFile file(releaseKeystorePath)
                 storePassword System.getenv("MFS98_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("MFS98_KEY_ALIAS")
                 keyPassword System.getenv("MFS98_KEY_PASSWORD")
@@ -31,7 +32,7 @@ android {
         release {
             minifyEnabled false
             shrinkResources false
-            if (System.getenv("MFS98_KEYSTORE_PATH")) {
+            if (hasReleaseKeystore) {
                 signingConfig signingConfigs.release
             }
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
