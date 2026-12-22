@@ -34,6 +34,8 @@ import type {
 import { getFontOption, getThemePreset } from './lib/themes';
 import { getStrings } from './lib/i18n';
 import { getUpcomingBirthdays } from './lib/familyStats';
+import { translateMemberText } from './lib/memberI18n';
+import { MFS98_BACKUP_MEMBERS } from './data/mfs98BackupMembers';
 import {
   batchImportMembers,
   fetchOrCreateProfile,
@@ -123,6 +125,9 @@ function Mfs98App() {
   const [editingMember, setEditingMember] = useState<FamilyMember | null>(null);
   const [ceoUnlocked, setCeoUnlocked] = useState(false);
   const [showCeoWhenSignedOut, setShowCeoWhenSignedOut] = useState(false);
+  const [offlineMode, setOfflineMode] = useState(false);
+  const [uploadingBuiltIn, setUploadingBuiltIn] = useState(false);
+  const [uploadBannerMsg, setUploadBannerMsg] = useState<string | null>(null);
 
   const [filter, setFilter] = useState<MemberFilter>({
     search: '',
@@ -212,9 +217,13 @@ function Mfs98App() {
         setRoute('home');
         return true;
       }
+      if (!user && offlineMode) {
+        setOfflineMode(false);
+        return true;
+      }
       return false;
     });
-  }, [drawerOpen, notifOpen, route, editingMember, user, showCeoWhenSignedOut]);
+  }, [drawerOpen, notifOpen, route, editingMember, user, showCeoWhenSignedOut, offlineMode]);
 
   useEffect(() => {
     testConnection().then(setIsOnline);
@@ -256,9 +265,13 @@ function Mfs98App() {
     };
   }, []);
 
+  const usingBuiltInBackup = !user && offlineMode || Boolean(user && !loadingData && members.length === 0);
+  const displayMembers = usingBuiltInBackup ? MFS98_BACKUP_MEMBERS : members;
+  const isReadOnlyDirectory = offlineMode || usingBuiltInBackup;
+
   const todaysBirthdays = useMemo(
-    () => getUpcomingBirthdays(members, 0).filter((b) => b.daysUntil === 0),
-    [members]
+    () => getUpcomingBirthdays(displayMembers, 0).filter((b) => b.daysUntil === 0),
+    [displayMembers]
   );
 
   const updateSettings = (patch: Partial<AppSettings>) =>
@@ -290,6 +303,29 @@ function Mfs98App() {
     if (!user) return;
     const list = await listMembers(user.uid);
     setMembers(list);
+  };
+
+  const handleUploadBuiltInBackup = async () => {
+    if (!user) return;
+    setUploadingBuiltIn(true);
+    setUploadBannerMsg(null);
+    try {
+      await batchImportMembers(user.uid, MFS98_BACKUP_MEMBERS);
+      await refreshMembers();
+      const ts = new Date().toISOString();
+      await updateUserProfile(user.uid, { lastBackupAt: ts, memberCount: MFS98_BACKUP_MEMBERS.length });
+      setProfile((p) => (p ? { ...p, lastBackupAt: ts, memberCount: MFS98_BACKUP_MEMBERS.length } : p));
+      await logAuditAction(user.uid, 'IMPORT', 'Members', `Uploaded ${MFS98_BACKUP_MEMBERS.length} built-in backup records`);
+      setUploadBannerMsg(
+        settings.language === 'ur'
+          ? `تمام ${MFS98_BACKUP_MEMBERS.length} اراکین کامیابی سے کلاؤڈ میں اپ لوڈ ہو گئے۔`
+          : settings.language === 'sd'
+          ? `سڀ ${MFS98_BACKUP_MEMBERS.length} ميمبر ڪاميابي سان ڪلائوڊ ۾ اپ لوڊ ٿي ويا.`
+          : `Uploaded all ${MFS98_BACKUP_MEMBERS.length} backup members to cloud.`
+      );
+    } finally {
+      setUploadingBuiltIn(false);
+    }
   };
 
   const handleSaveMember = async (payload: Partial<FamilyMember> & { id?: string }, isEdit: boolean) => {
@@ -376,7 +412,7 @@ function Mfs98App() {
     );
   }
 
-  if (!user) {
+  if (!user && !offlineMode) {
     return (
       <AuthScreen
         strings={strings}
@@ -386,6 +422,11 @@ function Mfs98App() {
         isSigningIn={isSigningIn}
         error={authError}
         onOpenCeoLogin={() => setShowCeoWhenSignedOut(true)}
+        onBrowseOffline={() => {
+          setOfflineMode(true);
+          setRoute('members');
+        }}
+        builtInCount={MFS98_BACKUP_MEMBERS.length}
       />
     );
   }
@@ -494,14 +535,20 @@ function Mfs98App() {
 
             <button
               type="button"
-              onClick={() => setRoute('profile')}
-              aria-label="Profile"
+              onClick={() => {
+                if (!user) {
+                  setOfflineMode(false);
+                } else {
+                  setRoute('profile');
+                }
+              }}
+              aria-label={user ? 'Profile' : 'Sign In'}
               className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-[#F0D98A]/70 bg-white/15 text-xs font-extrabold"
             >
-              {user.photoURL ? (
+              {user?.photoURL ? (
                 <img src={user.photoURL} alt={user.displayName || 'User'} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
               ) : (
-                (user.displayName || 'M').slice(0, 1).toUpperCase()
+                (user?.displayName || 'M').slice(0, 1).toUpperCase()
               )}
             </button>
           </div>
@@ -530,7 +577,7 @@ function Mfs98App() {
                   }}
                   className="w-full rounded-lg bg-[var(--mfs-surface-muted)] p-2 text-start text-xs font-semibold hover:underline"
                 >
-                  {b.member.name}
+                  {translateMemberText(b.member.name, settings.language)}
                 </button>
               ))}
             </div>
@@ -587,6 +634,49 @@ function Mfs98App() {
         {/* Main Viewport */}
         <main className="flex-1 min-w-0 p-4 sm:p-6 pb-28 md:pb-8">
           <InstallAndroidBanner strings={strings} />
+
+          {!user && offlineMode && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D9B44A]/60 bg-[#FFF8E6] px-4 py-3 text-[#4A3806]">
+              <div className="text-xs font-semibold leading-relaxed">
+                {settings.language === 'ur'
+                  ? `آف لائن ڈائریکٹری: تمام ${MFS98_BACKUP_MEMBERS.length} اراکین انگریزی، اردو اور سندھی میں دستیاب ہیں۔ کلاؤڈ پر محفوظ کرنے کے لیے سائن ان کریں۔`
+                  : settings.language === 'sd'
+                  ? `آف لائن ڊائريڪٽري: سڀ ${MFS98_BACKUP_MEMBERS.length} ميمبر انگريزي، اردو ۽ سنڌي ۾ دستياب آهن. ڪلائوڊ تي محفوظ ڪرڻ لاءِ سائن ان ڪريو.`
+                  : `Offline Directory: Viewing all ${MFS98_BACKUP_MEMBERS.length} backup members in EN / UR / SD. Sign in to save to your cloud account.`}
+              </div>
+              <button
+                type="button"
+                onClick={() => setOfflineMode(false)}
+                className="min-h-[38px] rounded-xl bg-[#064E3B] px-3.5 text-xs font-bold text-white"
+              >
+                {settings.language === 'ur' ? 'سائن ان کریں' : settings.language === 'sd' ? 'سائن ان ڪريو' : 'Sign In'}
+              </button>
+            </div>
+          )}
+
+          {user && !loadingData && members.length === 0 && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D9B44A]/60 bg-[#FFF8E6] px-4 py-3 text-[#4A3806]">
+              <div className="text-xs font-semibold leading-relaxed">
+                {uploadBannerMsg ||
+                  (settings.language === 'ur'
+                    ? `بیک اپ کے تمام ${MFS98_BACKUP_MEMBERS.length} اراکین لوڈ ہیں۔ کلاؤڈ میں محفوظ کرنے کے لیے بٹن دبائیں۔`
+                    : settings.language === 'sd'
+                    ? `بيڪ اپ جا سڀ ${MFS98_BACKUP_MEMBERS.length} ميمبر لوڊ آهن. ڪلائوڊ ۾ محفوظ ڪرڻ لاءِ بٽڻ دٻايو.`
+                    : `Showing ${MFS98_BACKUP_MEMBERS.length} built-in backup records. Tap to upload them to your cloud database.`)}
+              </div>
+              <button
+                type="button"
+                disabled={uploadingBuiltIn}
+                onClick={handleUploadBuiltInBackup}
+                className="min-h-[38px] rounded-xl bg-[#064E3B] px-4 text-xs font-bold text-white disabled:opacity-60"
+              >
+                {uploadingBuiltIn
+                  ? settings.language === 'ur' ? 'اپ لوڈ ہو رہا ہے...' : settings.language === 'sd' ? 'اپ لوڊ ٿي رهيو آهي...' : 'Uploading...'
+                  : settings.language === 'ur' ? `${MFS98_BACKUP_MEMBERS.length} اراکین کلاؤڈ پر اپ لوڈ کریں` : settings.language === 'sd' ? `${MFS98_BACKUP_MEMBERS.length} ميمبر ڪلائوڊ تي اپ لوڊ ڪريو` : `Upload ${MFS98_BACKUP_MEMBERS.length} Records to Cloud`}
+              </button>
+            </div>
+          )}
+
           {loadingData && members.length === 0 ? (
             <div className="rounded-3xl border border-[var(--mfs-border)] bg-[var(--mfs-surface)] p-10 text-center text-sm text-[var(--mfs-text-muted)]">
               Syncing your family directory...
@@ -596,37 +686,49 @@ function Mfs98App() {
               {route === 'home' && (
                 <HomeDashboard
                   strings={strings}
-                  userName={profile?.displayName || user.displayName || 'Family Member'}
+                  language={settings.language}
+                  userName={profile?.displayName || user?.displayName || 'Family Member'}
                   isOnline={isOnline}
                   isDark={theme.isDark}
                   onToggleTheme={toggleLightDark}
-                  members={members}
+                  members={displayMembers}
                   ageLimit={settings.redLineAgeLimit}
                   motionEnabled={settings.card3dMotion}
                   onOpenCategory={openCategory}
                   onSelectMember={(m) => { setSelectedMember(m); setRoute('member_detail'); }}
-                  onAddNew={() => { setEditingMember(null); setRoute('add'); }}
+                  onAddNew={() => {
+                    if (!user) { setOfflineMode(false); return; }
+                    setEditingMember(null);
+                    setRoute('add');
+                  }}
                 />
               )}
 
               {route === 'members' && (
                 <MembersDirectory
                   strings={strings}
-                  members={members}
+                  language={settings.language}
+                  members={displayMembers}
                   filter={filter}
                   onChangeFilter={setFilter}
                   ageLimit={settings.redLineAgeLimit}
                   privacyHideDetails={settings.privacyHideDetails}
                   onSelectMember={(m) => { setSelectedMember(m); setRoute('member_detail'); }}
-                  onAddNew={() => { setEditingMember(null); setRoute('add'); }}
+                  onAddNew={() => {
+                    if (!user) { setOfflineMode(false); return; }
+                    setEditingMember(null);
+                    setRoute('add');
+                  }}
                 />
               )}
 
               {route === 'member_detail' && selectedMember && (
                 <MemberDetailView
                   strings={strings}
+                  language={settings.language}
                   member={selectedMember}
                   privacyHideDetails={settings.privacyHideDetails}
+                  readOnly={isReadOnlyDirectory}
                   onBack={() => setRoute('members')}
                   onEdit={(m) => { setEditingMember(m); setRoute('add'); }}
                   onDelete={handleDeleteMember}
@@ -634,11 +736,11 @@ function Mfs98App() {
                 />
               )}
 
-              {route === 'add' && (
+              {route === 'add' && user && (
                 <MemberFormView
                   strings={strings}
                   initial={editingMember}
-                  allMembers={members}
+                  allMembers={displayMembers}
                   autoSingleOver18={settings.autoSingleOver18}
                   onCancel={() => setRoute(editingMember ? 'member_detail' : 'home')}
                   onSave={handleSaveMember}
@@ -648,7 +750,7 @@ function Mfs98App() {
               {route === 'records' && (
                 <FamilyCardsView
                   strings={strings}
-                  members={members}
+                  members={displayMembers}
                   settings={settings}
                   onOpenCategory={openCategory}
                 />
@@ -657,8 +759,10 @@ function Mfs98App() {
               {route === 'tools' && (
                 <ToolsHubView
                   strings={strings}
-                  uid={user.uid}
-                  members={members}
+                  language={settings.language}
+                  uid={user?.uid || 'local_backup'}
+                  members={displayMembers}
+                  readOnly={!user}
                   onSelectMember={(m) => { setSelectedMember(m); setRoute('member_detail'); }}
                   onOpenBranchFilter={(branch) => {
                     setFilter((f) => ({ ...f, category: 'all', branch }));
@@ -668,21 +772,33 @@ function Mfs98App() {
               )}
 
               {route === 'chat' && (
-                <FamilyChatView
-                  strings={strings}
-                  uid={user.uid}
-                  senderName={profile?.displayName || user.displayName || 'Family Member'}
-                />
+                user ? (
+                  <FamilyChatView
+                    strings={strings}
+                    uid={user.uid}
+                    senderName={profile?.displayName || user.displayName || 'Family Member'}
+                  />
+                ) : (
+                  <div className="rounded-3xl border border-[var(--mfs-border)] bg-[var(--mfs-surface)] p-8 text-center text-sm text-[var(--mfs-text-muted)]">
+                    {settings.language === 'ur' ? 'فیملی چیٹ کے لیے سائن ان کریں۔' : settings.language === 'sd' ? 'خانداني چيٽ لاءِ سائن ان ڪريو.' : 'Sign in with Google to use Family Chat.'}
+                  </div>
+                )
               )}
 
               {route === 'profile' && (
-                <ProfileView
-                  strings={strings}
-                  uid={user.uid}
-                  profile={profile}
-                  memberCount={members.length}
-                  onUpdated={(patch) => setProfile((p) => (p ? { ...p, ...patch } : p))}
-                />
+                user ? (
+                  <ProfileView
+                    strings={strings}
+                    uid={user.uid}
+                    profile={profile}
+                    memberCount={displayMembers.length}
+                    onUpdated={(patch) => setProfile((p) => (p ? { ...p, ...patch } : p))}
+                  />
+                ) : (
+                  <div className="rounded-3xl border border-[var(--mfs-border)] bg-[var(--mfs-surface)] p-8 text-center text-sm text-[var(--mfs-text-muted)]">
+                    {settings.language === 'ur' ? 'پروفائل دیکھنے کے لیے سائن ان کریں۔' : settings.language === 'sd' ? 'پروفائيل ڏسڻ لاءِ سائن ان ڪريو.' : 'Sign in with Google to view your profile.'}
+                  </div>
+                )
               )}
 
               {route === 'ai_studio' && <AiStudioView strings={strings} />}
@@ -691,15 +807,19 @@ function Mfs98App() {
                 <SettingsView
                   strings={strings}
                   settings={settings}
-                  members={members}
+                  members={displayMembers}
                   lastBackupAt={profile?.lastBackupAt}
+                  builtInCount={MFS98_BACKUP_MEMBERS.length}
+                  onUploadBuiltInBackup={user ? handleUploadBuiltInBackup : undefined}
                   onChangeSettings={updateSettings}
                   onManualBackup={async () => {
+                    if (!user) throw new Error('Sign in with Google to run cloud backup.');
                     const ts = new Date().toISOString();
-                    await updateUserProfile(user.uid, { lastBackupAt: ts, memberCount: members.length });
-                    setProfile((p) => (p ? { ...p, lastBackupAt: ts, memberCount: members.length } : p));
+                    await updateUserProfile(user.uid, { lastBackupAt: ts, memberCount: displayMembers.length });
+                    setProfile((p) => (p ? { ...p, lastBackupAt: ts, memberCount: displayMembers.length } : p));
                   }}
                   onImportMembers={async (list) => {
+                    if (!user) throw new Error('Sign in with Google to import records to cloud.');
                     await batchImportMembers(user.uid, list);
                     await refreshMembers();
                     await logAuditAction(user.uid, 'IMPORT', 'Members', `Imported ${list.length} records via JSON backup`);
@@ -711,7 +831,7 @@ function Mfs98App() {
               {route === 'admin_panel' && (
                 <AdminPanelView
                   strings={strings}
-                  uid={user.uid}
+                  uid={user?.uid || null}
                   settings={settings}
                   onChangeSettings={updateSettings}
                   onLock={() => {
@@ -776,16 +896,16 @@ function Mfs98App() {
             <div className="p-6 text-white mfs-geometric-pattern" style={{ background: 'linear-gradient(135deg, var(--mfs-header-start), var(--mfs-header-end))' }}>
               <div className="flex items-start justify-between gap-2">
                 <div className="h-14 w-14 overflow-hidden rounded-full border-2 border-[#F0D98A] bg-white/15 flex items-center justify-center text-xl font-extrabold">
-                  {user.photoURL ? (
+                  {user?.photoURL ? (
                     <img src={user.photoURL} alt={user.displayName || 'User'} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
                   ) : (
-                    (user.displayName || 'M').slice(0, 1).toUpperCase()
+                    (user?.displayName || 'M').slice(0, 1).toUpperCase()
                   )}
                 </div>
                 <button type="button" onClick={() => setDrawerOpen(false)} className="h-9 w-9 rounded-xl bg-white/10 flex items-center justify-center"><X className="h-5 w-5" /></button>
               </div>
-              <div className="mt-3 text-lg font-extrabold truncate">{profile?.displayName || user.displayName}</div>
-              <div className="text-xs text-[#F0D98A] truncate">{user.email}</div>
+              <div className="mt-3 text-lg font-extrabold truncate">{profile?.displayName || user?.displayName || 'MFS98 Directory'}</div>
+              <div className="text-xs text-[#F0D98A] truncate">{user?.email || (settings.language === 'ur' ? 'آف لائن موڈ' : settings.language === 'sd' ? 'آف لائن موڊ' : 'Offline Mode')}</div>
             </div>
             <div className="h-1 w-full bg-[#D9B44A]" />
 
@@ -817,12 +937,16 @@ function Mfs98App() {
                 type="button"
                 onClick={async () => {
                   setDrawerOpen(false);
-                  await signOutUser();
+                  if (user) {
+                    await signOutUser();
+                  } else {
+                    setOfflineMode(false);
+                  }
                 }}
                 className="min-h-[48px] w-full rounded-2xl px-4 text-start text-sm font-bold text-[#DC4C4C] hover:bg-red-50 flex items-center gap-3"
               >
                 <LogOut className="h-5 w-5" />
-                <span>{strings.signOut}</span>
+                <span>{user ? strings.signOut : (settings.language === 'ur' ? 'سائن ان اسکرین' : settings.language === 'sd' ? 'سائن ان اسڪرين' : 'Back to Sign In')}</span>
               </button>
             </div>
           </div>

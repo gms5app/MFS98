@@ -20,6 +20,8 @@ export function SettingsView({
   settings,
   members,
   lastBackupAt,
+  builtInCount = 0,
+  onUploadBuiltInBackup,
   onChangeSettings,
   onManualBackup,
   onImportMembers,
@@ -29,20 +31,57 @@ export function SettingsView({
   settings: AppSettings;
   members: FamilyMember[];
   lastBackupAt?: string;
+  builtInCount?: number;
+  onUploadBuiltInBackup?: () => Promise<void>;
   onChangeSettings: (next: Partial<AppSettings>) => void;
   onManualBackup: () => Promise<void>;
   onImportMembers: (list: Array<Partial<FamilyMember>>) => Promise<void>;
   onOpenAdminPanel: () => void;
 }) {
   const [backupStatus, setBackupStatus] = useState('');
+  const [uploadingBuiltIn, setUploadingBuiltIn] = useState(false);
 
   const handleBackup = async () => {
-    setBackupStatus('Syncing...');
+    setBackupStatus(
+      settings.language === 'ur' ? 'سنک ہو رہا ہے...' : settings.language === 'sd' ? 'سنڪ ٿي رهيو آهي...' : 'Syncing...'
+    );
     try {
       await onManualBackup();
-      setBackupStatus('Cloud backup complete.');
+      setBackupStatus(
+        settings.language === 'ur'
+          ? 'کلاؤڈ بیک اپ مکمل ہو گیا۔'
+          : settings.language === 'sd'
+          ? 'ڪلائوڊ بيڪ اپ مڪمل ٿي ويو.'
+          : 'Cloud backup complete.'
+      );
     } catch (err) {
       setBackupStatus(err instanceof Error ? err.message : 'Backup failed.');
+    }
+  };
+
+  const handleUploadBuiltIn = async () => {
+    if (!onUploadBuiltInBackup) return;
+    setUploadingBuiltIn(true);
+    setBackupStatus(
+      settings.language === 'ur'
+        ? `${builtInCount} اراکین کلاؤڈ پر اپ لوڈ ہو رہے ہیں...`
+        : settings.language === 'sd'
+        ? `${builtInCount} ميمبر ڪلائوڊ تي اپ لوڊ ٿي رهيا آهن...`
+        : `Uploading ${builtInCount} backup records to cloud...`
+    );
+    try {
+      await onUploadBuiltInBackup();
+      setBackupStatus(
+        settings.language === 'ur'
+          ? `کامیابی! تمام ${builtInCount} اراکین کلاؤڈ میں محفوظ ہو گئے۔`
+          : settings.language === 'sd'
+          ? `ڪاميابي! سڀ ${builtInCount} ميمبر ڪلائوڊ ۾ محفوظ ٿي ويا.`
+          : `Uploaded all ${builtInCount} family records to cloud.`
+      );
+    } catch (err) {
+      setBackupStatus(err instanceof Error ? err.message : 'Upload failed.');
+    } finally {
+      setUploadingBuiltIn(false);
     }
   };
 
@@ -223,6 +262,21 @@ export function SettingsView({
         </p>
 
         <div className="flex flex-wrap gap-2.5">
+          {onUploadBuiltInBackup && builtInCount > 0 && (
+            <button
+              type="button"
+              disabled={uploadingBuiltIn}
+              onClick={handleUploadBuiltIn}
+              className="min-h-[44px] rounded-xl bg-gradient-to-r from-[#D9B44A] to-[#A8831F] px-4 text-sm font-bold text-[#064E3B] flex items-center gap-2 disabled:opacity-60"
+            >
+              <Upload className="h-4 w-4" />
+              <span>
+                {uploadingBuiltIn
+                  ? settings.language === 'ur' ? 'اپ لوڈ ہو رہا ہے...' : settings.language === 'sd' ? 'اپ لوڊ ٿي رهيو آهي...' : 'Uploading...'
+                  : settings.language === 'ur' ? `${builtInCount} اراکین کلاؤڈ پر اپ لوڈ کریں` : settings.language === 'sd' ? `${builtInCount} ميمبر ڪلائوڊ تي اپ لوڊ ڪريو` : `Upload ${builtInCount} Backup Records to Cloud`}
+              </span>
+            </button>
+          )}
           <button type="button" onClick={handleBackup} className="min-h-[44px] rounded-xl bg-[var(--mfs-primary)] px-4 text-sm font-bold text-white flex items-center gap-2">
             <DatabaseBackup className="h-4 w-4" />
             <span>{strings.cloudBackupNow}</span>

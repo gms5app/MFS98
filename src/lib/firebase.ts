@@ -203,18 +203,94 @@ export async function updateUserProfile(
   }
 }
 
+function mapMaritalStatus(raw: unknown): FamilyMember['maritalStatus'] | undefined {
+  const s = String(raw ?? '').trim();
+  if (s === 'Married' || s === 'شادی شدہ') return 'Married';
+  if (s === 'Single' || s === 'کنواری') return 'Single';
+  if (s === 'Widowed' || s === 'بیوہ') return 'Widowed';
+  if (s === 'Second marriage') return 'Second marriage';
+  return undefined;
+}
+
+function mapOccupation(raw: unknown): string {
+  const s = String(raw ?? '').trim();
+  if (s === 'عام رکن' || s === 'General Member') return 'General Member';
+  if (s === 'حافظ قرآن' || s === 'Hafiz Quran') return 'Hafiz Quran';
+  if (s === 'عالم دین') return 'Islamic Scholar (Alim)';
+  return s;
+}
+
+export function normalizeLegacyMember(raw: Record<string, unknown>): Partial<FamilyMember> {
+  const ageRaw = raw.age;
+  let ageNum: number | undefined;
+  if (typeof ageRaw === 'number' && Number.isFinite(ageRaw)) {
+    ageNum = Math.max(0, Math.min(150, Math.round(ageRaw)));
+  } else if (typeof ageRaw === 'string') {
+    const match = ageRaw.trim().match(/^(\d+)/);
+    if (match) {
+      const n = Number(match[1]);
+      if (Number.isFinite(n) && n >= 0 && n <= 150) ageNum = n;
+    }
+  }
+  const dob = cap(raw.dob, 20);
+  const genderRaw = String(raw.gender ?? '').trim();
+  const gender: FamilyMember['gender'] =
+    genderRaw === 'Female' || genderRaw === 'Kids' ? genderRaw : 'Male';
+  const spouse = cap(raw.spouseName || raw.wife || raw.husband, 120);
+  const branch = cap(raw.branch || raw.gaon || raw.familyBranch || raw.permanentAddress, 80);
+  const city = cap(raw.residentCity || raw.city, 80);
+  const maritalStatus = mapMaritalStatus(raw.maritalStatus ?? raw.shadi);
+  return {
+    id: raw.id ? sanitizeId(String(raw.id)) : undefined,
+    name: cap(raw.name, 120) || 'Unnamed',
+    nickname: cap(raw.nickname, 80),
+    gender,
+    status: String(raw.status ?? '').trim() === 'Death' ? 'Death' : 'Live',
+    dob,
+    ...(ageNum !== undefined && !dob ? { age: ageNum } : {}),
+    bloodGroup: cap(raw.bloodGroup || raw.blood, 10),
+    nic: cap(raw.nic, 30),
+    education: cap(raw.education, 120),
+    occupation: cap(mapOccupation(raw.occupation ?? raw.job), 120),
+    fatherName: cap(raw.fatherName || raw.fname, 120),
+    motherName: cap(raw.motherName || raw.mother, 120),
+    grandfatherName: cap(raw.grandfatherName || raw.grandfather, 120),
+    grandmotherName: cap(raw.grandmotherName || raw.grandmother, 120),
+    spouseName: spouse,
+    relation: cap(raw.relation, 80),
+    branch,
+    fatherId: cap(raw.fatherId, 128),
+    motherId: cap(raw.motherId, 128),
+    spouseId: cap(raw.spouseId, 128),
+    ...(maritalStatus ? { maritalStatus } : {}),
+    marriageDate: cap(raw.marriageDate, 20),
+    marriagePlace: cap(raw.marriagePlace, 120),
+    phone: cap(raw.phone, 40),
+    whatsapp: cap(raw.whatsapp, 40),
+    emergencyPhone: cap(raw.emergencyPhone, 40),
+    city,
+    address: cap(raw.address || raw.permanentAddress, 240),
+    deathDate: cap(raw.deathDate, 20),
+    deathLocation: cap(raw.deathLocation, 120),
+    burialDate: cap(raw.burialDate, 20),
+    photoThumb: cap(raw.photoThumb, 39000),
+  };
+}
+
 // ---------- Members ----------
 function toMemberMap(uid: string, member: Partial<FamilyMember> & { id: string }, isCreate: boolean): Record<string, unknown> {
+  const gender = member.gender === 'Female' || member.gender === 'Kids' ? member.gender : 'Male';
+  const maritalStatus = mapMaritalStatus(member.maritalStatus);
   const data: Record<string, unknown> = {
     name: cap(member.name, 120) || 'Unnamed',
-    gender: member.gender === 'Female' || member.gender === 'Kids' ? member.gender : 'Male',
+    gender,
     status: member.status === 'Death' ? 'Death' : 'Live',
     nickname: cap(member.nickname, 80),
     dob: cap(member.dob, 20),
     bloodGroup: cap(member.bloodGroup, 10),
     nic: cap(member.nic, 30),
     education: cap(member.education, 120),
-    occupation: cap(member.occupation, 120),
+    occupation: cap(mapOccupation(member.occupation), 120),
     fatherName: cap(member.fatherName, 120),
     motherName: cap(member.motherName, 120),
     grandfatherName: cap(member.grandfatherName, 120),
@@ -225,12 +301,6 @@ function toMemberMap(uid: string, member: Partial<FamilyMember> & { id: string }
     fatherId: cap(member.fatherId, 128),
     motherId: cap(member.motherId, 128),
     spouseId: cap(member.spouseId, 128),
-    maritalStatus:
-      member.maritalStatus === 'Married' ||
-      member.maritalStatus === 'Widowed' ||
-      member.maritalStatus === 'Second marriage'
-        ? member.maritalStatus
-        : 'Single',
     marriageDate: cap(member.marriageDate, 20),
     marriagePlace: cap(member.marriagePlace, 120),
     phone: cap(member.phone, 40),
@@ -244,6 +314,11 @@ function toMemberMap(uid: string, member: Partial<FamilyMember> & { id: string }
     photoThumb: cap(member.photoThumb, 39000),
     updatedAt: serverTimestamp(),
   };
+  if (maritalStatus) {
+    data.maritalStatus = maritalStatus;
+  } else if (gender !== 'Kids') {
+    data.maritalStatus = 'Single';
+  }
   if (typeof member.age === 'number' && Number.isFinite(member.age)) {
     data.age = Math.max(0, Math.min(150, Math.round(member.age)));
   }
@@ -290,13 +365,14 @@ export async function removeMember(uid: string, memberId: string): Promise<void>
   }
 }
 
-export async function batchImportMembers(uid: string, members: Array<Partial<FamilyMember>>): Promise<number> {
+export async function batchImportMembers(uid: string, members: Array<Partial<FamilyMember> | Record<string, unknown>>): Promise<number> {
   const path = `users/${uid}/members`;
   let count = 0;
   try {
     for (let i = 0; i < members.length; i += 400) {
       const batch = writeBatch(db);
-      for (const m of members.slice(i, i + 400)) {
+      for (const raw of members.slice(i, i + 400)) {
+        const m = normalizeLegacyMember(raw as Record<string, unknown>);
         const id = m.id ? sanitizeId(m.id) : generateDocId('imp');
         const ref = doc(db, 'users', uid, 'members', id);
         batch.set(ref, toMemberMap(uid, { ...m, id }, true));

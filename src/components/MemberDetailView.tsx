@@ -1,22 +1,34 @@
 import { useState } from 'react';
 import { ArrowLeft, Edit3, Phone, MessageCircle, Printer, Trash2, Camera } from 'lucide-react';
 import type { MfsStrings } from '../lib/i18n';
-import type { FamilyMember } from '../types/mfs';
+import type { FamilyMember, LanguageCode } from '../types/mfs';
 import { computeMemberAge } from '../lib/familyStats';
+import {
+  formatMemberAge,
+  getMemberInitials,
+  translateMaritalStatus,
+  translateMemberGender,
+  translateMemberStatus,
+  translateMemberText,
+} from '../lib/memberI18n';
 import { ConfirmModal, resizeImageToThumb } from './MfsPrimitives';
 
 export function MemberDetailView({
   strings,
+  language,
   member,
   privacyHideDetails,
+  readOnly = false,
   onBack,
   onEdit,
   onDelete,
   onUpdatePhoto,
 }: {
   strings: MfsStrings;
+  language: LanguageCode;
   member: FamilyMember;
   privacyHideDetails: boolean;
+  readOnly?: boolean;
   onBack: () => void;
   onEdit: (m: FamilyMember) => void;
   onDelete: (m: FamilyMember) => void;
@@ -25,6 +37,7 @@ export function MemberDetailView({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const age = computeMemberAge(member);
+  const hiddenLabel = language === 'ur' ? 'پوشیدہ' : language === 'sd' ? 'لڪايل' : 'Hidden';
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -42,44 +55,50 @@ export function MemberDetailView({
   const rows = (items: Array<[string, string | number | undefined]>) =>
     items.filter(([, v]) => v !== undefined && String(v).trim() !== '');
 
+  const displayName = translateMemberText(member.name, language);
+  const displayBranch = translateMemberText(member.branch, language);
+  const displayOccupation = translateMemberText(member.occupation, language);
+  const displayGender = translateMemberGender(member.gender, language);
+  const displayStatus = translateMemberStatus(member.status, language);
+
   const identity = rows([
-    [strings.fieldName, member.name],
-    [strings.fieldNickname, member.nickname],
-    [strings.fieldGender, member.gender],
-    [strings.fieldStatus, member.status],
+    [strings.fieldName, displayName],
+    [strings.fieldNickname, translateMemberText(member.nickname, language)],
+    [strings.fieldGender, displayGender],
+    [strings.fieldStatus, displayStatus],
     [strings.fieldDob, member.dob],
-    [strings.fieldAge, age !== null ? `${age} years` : undefined],
+    [strings.fieldAge, age !== null ? formatMemberAge(age, language) : undefined],
     [strings.fieldBloodGroup, member.bloodGroup],
-    [strings.fieldNic, privacyHideDetails ? 'Hidden' : member.nic],
+    [strings.fieldNic, privacyHideDetails ? hiddenLabel : member.nic],
     [strings.fieldEducation, member.education],
-    [strings.fieldOccupation, member.occupation],
+    [strings.fieldOccupation, displayOccupation],
   ]);
 
   const lineage = rows([
-    [strings.fieldFather, member.fatherName],
-    [strings.fieldMother, member.motherName],
-    [strings.fieldGrandfather, member.grandfatherName],
-    [strings.fieldGrandmother, member.grandmotherName],
-    [strings.fieldSpouse, member.spouseName],
-    [strings.fieldRelation, member.relation],
-    [strings.fieldBranch, member.branch],
-    [strings.fieldMaritalStatus, member.maritalStatus],
+    [strings.fieldFather, translateMemberText(member.fatherName, language)],
+    [strings.fieldMother, translateMemberText(member.motherName, language)],
+    [strings.fieldGrandfather, translateMemberText(member.grandfatherName, language)],
+    [strings.fieldGrandmother, translateMemberText(member.grandmotherName, language)],
+    [strings.fieldSpouse, translateMemberText(member.spouseName, language)],
+    [strings.fieldRelation, translateMemberText(member.relation, language)],
+    [strings.fieldBranch, displayBranch],
+    [strings.fieldMaritalStatus, translateMaritalStatus(member.maritalStatus, language)],
     [strings.fieldMarriageDate, member.marriageDate],
-    [strings.fieldMarriagePlace, member.marriagePlace],
+    [strings.fieldMarriagePlace, translateMemberText(member.marriagePlace, language)],
   ]);
 
   const contact = rows([
-    [strings.fieldPhone, privacyHideDetails ? 'Hidden' : member.phone],
-    [strings.fieldWhatsapp, privacyHideDetails ? 'Hidden' : member.whatsapp],
-    [strings.fieldEmergencyPhone, privacyHideDetails ? 'Hidden' : member.emergencyPhone],
-    [strings.fieldCity, member.city],
-    [strings.fieldAddress, privacyHideDetails ? 'Hidden' : member.address],
+    [strings.fieldPhone, privacyHideDetails ? hiddenLabel : member.phone],
+    [strings.fieldWhatsapp, privacyHideDetails ? hiddenLabel : member.whatsapp],
+    [strings.fieldEmergencyPhone, privacyHideDetails ? hiddenLabel : member.emergencyPhone],
+    [strings.fieldCity, translateMemberText(member.city, language)],
+    [strings.fieldAddress, privacyHideDetails ? hiddenLabel : translateMemberText(member.address, language)],
   ]);
 
   const deathInfo = rows([
     [strings.fieldDeathDate, member.deathDate],
-    [strings.fieldDeathLocation, member.deathLocation],
-    [strings.fieldBurialDate, member.burialDate],
+    [strings.fieldDeathLocation, translateMemberText(member.deathLocation, language)],
+    [strings.fieldBurialDate, translateMemberText(member.burialDate, language)],
   ]);
 
   const phoneDigits = (member.phone || '').replace(/[^\d+]/g, '');
@@ -106,22 +125,26 @@ export function MemberDetailView({
             <Printer className="h-4 w-4" />
             <span className="hidden sm:inline">{strings.printCard}</span>
           </button>
-          <button
-            type="button"
-            onClick={() => onEdit(member)}
-            className="min-h-[44px] rounded-xl bg-[var(--mfs-primary)] px-4 text-sm font-semibold text-white flex items-center gap-2"
-          >
-            <Edit3 className="h-4 w-4" />
-            <span>{strings.edit}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setConfirmOpen(true)}
-            className="min-h-[44px] rounded-xl bg-[#DC4C4C] px-4 text-sm font-semibold text-white flex items-center gap-2"
-          >
-            <Trash2 className="h-4 w-4" />
-            <span className="hidden sm:inline">{strings.delete}</span>
-          </button>
+          {!readOnly && (
+            <>
+              <button
+                type="button"
+                onClick={() => onEdit(member)}
+                className="min-h-[44px] rounded-xl bg-[var(--mfs-primary)] px-4 text-sm font-semibold text-white flex items-center gap-2"
+              >
+                <Edit3 className="h-4 w-4" />
+                <span>{strings.edit}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmOpen(true)}
+                className="min-h-[44px] rounded-xl bg-[#DC4C4C] px-4 text-sm font-semibold text-white flex items-center gap-2"
+              >
+                <Trash2 className="h-4 w-4" />
+                <span className="hidden sm:inline">{strings.delete}</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -131,33 +154,35 @@ export function MemberDetailView({
           <div className="relative">
             <div className="h-28 w-28 overflow-hidden rounded-full border-4 border-[#D9B44A] bg-[var(--mfs-primary)]/10 flex items-center justify-center text-3xl font-extrabold text-[var(--mfs-primary)]">
               {member.photoThumb ? (
-                <img src={member.photoThumb} alt={member.name} className="h-full w-full object-cover" />
+                <img src={member.photoThumb} alt={displayName} className="h-full w-full object-cover" />
               ) : (
-                member.name.slice(0, 2).toUpperCase()
+                getMemberInitials(displayName)
               )}
             </div>
-            <label className="no-print absolute bottom-0 end-0 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[var(--mfs-primary)] text-white shadow-md hover:opacity-90">
-              <Camera className="h-4 w-4" />
-              <input type="file" accept="image/*" onChange={handlePhotoChange} className="sr-only" disabled={uploading} />
-            </label>
+            {!readOnly && (
+              <label className="no-print absolute bottom-0 end-0 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[var(--mfs-primary)] text-white shadow-md hover:opacity-90">
+                <Camera className="h-4 w-4" />
+                <input type="file" accept="image/*" onChange={handlePhotoChange} className="sr-only" disabled={uploading} />
+              </label>
+            )}
           </div>
 
           <div className="flex-1 text-center sm:text-start">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 text-xs font-bold">
               <span className={member.status === 'Live' ? 'text-[#0F7A3E] dark:text-emerald-300' : 'text-[#B91C1C] dark:text-red-300'}>
-                {member.status === 'Live' ? strings.live : strings.death}
+                {displayStatus}
               </span>
               <span aria-hidden="true">·</span>
-              <span className="text-[var(--mfs-text-muted)]">{member.gender}</span>
-              {member.branch && (
+              <span className="text-[var(--mfs-text-muted)]">{displayGender}</span>
+              {displayBranch && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="text-[#A8831F] dark:text-[#F0D98A]">{member.branch}</span>
+                  <span className="text-[#A8831F] dark:text-[#F0D98A]">{displayBranch}</span>
                 </>
               )}
             </div>
-            <h2 className="mt-1 text-3xl font-extrabold text-[var(--mfs-text)]">{member.name}</h2>
-            {member.occupation && <p className="mt-1 text-sm font-medium text-[var(--mfs-text-muted)]">{member.occupation}</p>}
+            <h2 className="mt-1 text-3xl font-extrabold text-[var(--mfs-text)]">{displayName}</h2>
+            {displayOccupation && <p className="mt-1 text-sm font-medium text-[var(--mfs-text-muted)]">{displayOccupation}</p>}
 
             <div className="no-print mt-4 flex flex-wrap justify-center sm:justify-start gap-2.5">
               {phoneDigits && (

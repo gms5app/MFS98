@@ -1,10 +1,37 @@
 import type { FamilyMember, MemberFilter } from '../types/mfs';
+import { getMemberSearchVariants, translateMemberText } from './memberI18n';
+
+function isHafiz(occ: string): boolean {
+  const low = occ.toLowerCase();
+  return low.includes('hafiz') || occ.includes('حافظ');
+}
+
+function isAlim(occ: string): boolean {
+  const low = occ.toLowerCase();
+  return low.includes('scholar') || low.includes('alim') || occ.includes('عالم');
+}
+
+function isAliNawaz(branchOrCity: string): boolean {
+  const low = branchOrCity.toLowerCase();
+  return low.includes('ali nawaz') || branchOrCity.includes('علی نواز') || branchOrCity.includes('علي نواز');
+}
+
+function isBachalShah(branchOrCity: string): boolean {
+  const low = branchOrCity.toLowerCase();
+  return low.includes('bachal shah') || branchOrCity.includes('بچل شاہ') || branchOrCity.includes('بچل شاهه');
+}
+
+function isBusStand(branchOrCity: string): boolean {
+  const low = branchOrCity.toLowerCase();
+  return low.includes('bus stand') || branchOrCity.includes('بس اسٹینڈ') || branchOrCity.includes('بس اسٽينڊ');
+}
 
 export function computeMemberAge(member: FamilyMember): number | null {
   if (member.dob) {
     const d = new Date(member.dob);
     if (!Number.isNaN(d.getTime())) {
-      const today = new Date();
+      const refCandidate = member.status === 'Death' && member.deathDate ? new Date(member.deathDate) : new Date();
+      const today = Number.isNaN(refCandidate.getTime()) ? new Date() : refCandidate;
       let age = today.getFullYear() - d.getFullYear();
       const m = today.getMonth() - d.getMonth();
       if (m < 0 || (m === 0 && today.getDate() < d.getDate())) age--;
@@ -25,8 +52,8 @@ export function isRedLineMember(member: FamilyMember, ageLimit: number): boolean
 
 export function matchesCategory(member: FamilyMember, category: string, ageLimit: number): boolean {
   if (!category || category === 'all') return true;
-  const occ = (member.occupation || '').toLowerCase();
-  const branch = (member.branch || '').toLowerCase();
+  const occ = member.occupation || '';
+  const loc = `${member.branch || ''} ${member.city || ''} ${member.address || ''}`;
   switch (category) {
     case 'live': return member.status === 'Live';
     case 'death': return member.status === 'Death';
@@ -38,11 +65,11 @@ export function matchesCategory(member: FamilyMember, category: string, ageLimit
     case 'second_marriage': return member.maritalStatus === 'Second marriage';
     case 'red_line': return isRedLineMember(member, ageLimit);
     case 'no_date': return !member.dob;
-    case 'hafiz': return occ.includes('hafiz');
-    case 'alim': return occ.includes('scholar') || occ.includes('alim');
-    case 'ali_nawaz': return branch.includes('ali nawaz');
-    case 'bachal_shah': return branch.includes('bachal shah');
-    case 'bus_stand': return branch.includes('bus stand');
+    case 'hafiz': return isHafiz(occ);
+    case 'alim': return isAlim(occ);
+    case 'ali_nawaz': return isAliNawaz(loc);
+    case 'bachal_shah': return isBachalShah(loc);
+    case 'bus_stand': return isBusStand(loc);
     default: {
       if (category.startsWith('age:')) {
         const range = category.slice(4);
@@ -59,11 +86,24 @@ export function matchesCategory(member: FamilyMember, category: string, ageLimit
 
 export function filterMembers(members: FamilyMember[], filter: MemberFilter, ageLimit: number): FamilyMember[] {
   const q = filter.search.trim().toLowerCase();
+  const filterBranchEn = filter.branch ? translateMemberText(filter.branch, 'en').toLowerCase() : '';
+  const filterCityEn = filter.city ? translateMemberText(filter.city, 'en').toLowerCase() : '';
+
   return members.filter((m) => {
     if (!matchesCategory(m, filter.category, ageLimit)) return false;
     if (filter.status !== 'All' && m.status !== filter.status) return false;
-    if (filter.branch && (m.branch || '').toLowerCase() !== filter.branch.toLowerCase()) return false;
-    if (filter.city && (m.city || '').toLowerCase() !== filter.city.toLowerCase()) return false;
+    if (filter.branch) {
+      const mBranchEn = translateMemberText(m.branch, 'en').toLowerCase();
+      if (mBranchEn !== filterBranchEn && (m.branch || '').toLowerCase() !== filter.branch.toLowerCase()) {
+        return false;
+      }
+    }
+    if (filter.city) {
+      const mCityEn = translateMemberText(m.city, 'en').toLowerCase();
+      if (mCityEn !== filterCityEn && (m.city || '').toLowerCase() !== filter.city.toLowerCase()) {
+        return false;
+      }
+    }
     if (filter.birthMonth && m.dob) {
       const month = m.dob.slice(5, 7);
       if (month !== filter.birthMonth.padStart(2, '0')) return false;
@@ -78,16 +118,19 @@ export function filterMembers(members: FamilyMember[], filter: MemberFilter, age
     }
     if (q) {
       const haystack = [
-        m.name,
-        m.nickname,
-        m.fatherName,
-        m.motherName,
+        ...getMemberSearchVariants(m.name),
+        ...getMemberSearchVariants(m.nickname),
+        ...getMemberSearchVariants(m.fatherName),
+        ...getMemberSearchVariants(m.motherName),
+        ...getMemberSearchVariants(m.grandfatherName),
+        ...getMemberSearchVariants(m.grandmotherName),
+        ...getMemberSearchVariants(m.spouseName),
+        ...getMemberSearchVariants(m.city),
+        ...getMemberSearchVariants(m.branch),
+        ...getMemberSearchVariants(m.occupation),
         m.phone,
         m.whatsapp,
         m.nic,
-        m.city,
-        m.branch,
-        m.occupation,
       ]
         .filter(Boolean)
         .join(' ')
@@ -151,13 +194,13 @@ export function computeFamilyStats(members: FamilyMember[], ageLimit: number): F
     if (m.maritalStatus === 'Second marriage') secondMarriage++;
     if (isRedLineMember(m, ageLimit)) redLine++;
     if (!m.dob) noDate++;
-    const occ = (m.occupation || '').toLowerCase();
-    if (occ.includes('hafiz')) hafiz++;
-    if (occ.includes('scholar') || occ.includes('alim')) alim++;
-    const br = (m.branch || '').toLowerCase();
-    if (br.includes('ali nawaz')) aliNawaz++;
-    if (br.includes('bachal shah')) bachalShah++;
-    if (br.includes('bus stand')) busStand++;
+    const occ = m.occupation || '';
+    if (isHafiz(occ)) hafiz++;
+    if (isAlim(occ)) alim++;
+    const loc = `${m.branch || ''} ${m.city || ''} ${m.address || ''}`;
+    if (isAliNawaz(loc)) aliNawaz++;
+    if (isBachalShah(loc)) bachalShah++;
+    if (isBusStand(loc)) busStand++;
     const age = computeMemberAge(m);
     if (age !== null) {
       withAge++;

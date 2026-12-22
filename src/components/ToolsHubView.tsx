@@ -27,6 +27,7 @@ import type {
   FamilyEvent,
   FamilyMember,
   FamilyNote,
+  LanguageCode,
   LedgerEntry,
   MarriageRecord,
   ToolId,
@@ -36,6 +37,11 @@ import {
   findRelationship,
   getUpcomingBirthdays,
 } from '../lib/familyStats';
+import {
+  getMemberInitials,
+  translateMemberGender,
+  translateMemberText,
+} from '../lib/memberI18n';
 import {
   addFamilyEvent,
   addFamilyNote,
@@ -53,14 +59,18 @@ import { MfsLogo, MfsStatNumber } from './MfsPrimitives';
 
 export function ToolsHubView({
   strings,
+  language,
   uid,
   members,
+  readOnly = false,
   onSelectMember,
   onOpenBranchFilter,
 }: {
   strings: MfsStrings;
+  language: LanguageCode;
   uid: string;
   members: FamilyMember[];
+  readOnly?: boolean;
   onSelectMember: (m: FamilyMember) => void;
   onOpenBranchFilter: (branch: string) => void;
 }) {
@@ -85,6 +95,7 @@ export function ToolsHubView({
   const [audits, setAudits] = useState<AuditLog[]>([]);
 
   const loadToolData = async (tool: ToolId) => {
+    if (readOnly) return;
     try {
       if (tool === 'ledger' && ledger.length === 0) {
         const res = await listLedgerPage(uid, null);
@@ -108,27 +119,44 @@ export function ToolsHubView({
 
   useEffect(() => {
     if (activeTool) loadToolData(activeTool);
-  }, [activeTool, uid]);
+  }, [activeTool, uid, readOnly]);
 
   const birthdays = useMemo(() => getUpcomingBirthdays(members, 90), [members]);
   const photos = useMemo(() => members.filter((m) => Boolean(m.photoThumb)), [members]);
   const duplicates = useMemo(() => findDuplicates(members), [members]);
   const cityGroups = useMemo(() => {
-    const map = new Map<string, FamilyMember[]>();
+    const map = new Map<string, { label: string; list: FamilyMember[] }>();
     for (const m of members) {
-      const city = m.city?.trim() || 'Unassigned';
-      map.set(city, [...(map.get(city) || []), m]);
+      const rawCity = m.city?.trim() || 'Unassigned';
+      const normKey = translateMemberText(rawCity, 'en').toLowerCase();
+      const existing = map.get(normKey);
+      if (existing) existing.list.push(m);
+      else map.set(normKey, { label: rawCity, list: [m] });
     }
-    return Array.from(map.entries()).sort((a, b) => b[1].length - a[1].length);
+    return Array.from(map.values())
+      .map((entry) => [entry.label, entry.list] as [string, FamilyMember[]])
+      .sort((a, b) => b[1].length - a[1].length);
   }, [members]);
   const branchGroups = useMemo(() => {
-    const map = new Map<string, FamilyMember[]>();
+    const map = new Map<string, { label: string; list: FamilyMember[] }>();
     for (const m of members) {
-      const br = m.branch?.trim() || 'General';
-      map.set(br, [...(map.get(br) || []), m]);
+      const rawBranch = m.branch?.trim() || 'General';
+      const normKey = translateMemberText(rawBranch, 'en').toLowerCase();
+      const existing = map.get(normKey);
+      if (existing) existing.list.push(m);
+      else map.set(normKey, { label: rawBranch, list: [m] });
     }
-    return Array.from(map.entries()).sort((a, b) => b[1].length - a[1].length);
+    return Array.from(map.values())
+      .map((entry) => [entry.label, entry.list] as [string, FamilyMember[]])
+      .sort((a, b) => b[1].length - a[1].length);
   }, [members]);
+
+  const cloudSignInNote =
+    language === 'ur'
+      ? 'یہ ٹول کلاؤڈ ڈیٹا استعمال کرتا ہے۔ اسے استعمال کرنے کے لیے گوگل سے سائن ان کریں۔'
+      : language === 'sd'
+      ? 'هي اوزار ڪلائوڊ ڊيٽا استعمال ڪري ٿو. ان کي استعمال ڪرڻ لاءِ گوگل سان سائن ان ڪريو.'
+      : 'This tool uses private cloud storage. Sign in with Google to use it.';
 
   const toolsList: Array<{ id: ToolId; label: string; count: number; icon: React.ComponentType<{ className?: string }>; grad: string }> = [
     { id: 'birthdays', label: 'Birthdays', count: birthdays.length, icon: Cake, grad: 'from-amber-500 to-yellow-600' },
@@ -198,9 +226,11 @@ export function ToolsHubView({
           ) : (
             birthdays.map((b) => (
               <button key={b.member.id} type="button" onClick={() => onSelectMember(b.member)} className="rounded-2xl border border-[var(--mfs-border)] bg-[var(--mfs-surface)] p-4 text-start hover:border-[#D9B44A]">
-                <div className="font-bold text-[var(--mfs-text)]">{b.member.name}</div>
+                <div className="font-bold text-[var(--mfs-text)]">{translateMemberText(b.member.name, language)}</div>
                 <div className="text-xs text-[var(--mfs-text-muted)] tabular-nums mt-1">
-                  {b.daysUntil === 0 ? 'Today!' : `In ${b.daysUntil} days`} · {b.member.dob}
+                  {b.daysUntil === 0
+                    ? language === 'ur' ? 'آج!' : language === 'sd' ? 'اڄ!' : 'Today!'
+                    : language === 'ur' ? `${b.daysUntil} دن بعد` : language === 'sd' ? `${b.daysUntil} ڏينهن بعد` : `In ${b.daysUntil} days`} · {b.member.dob}
                 </div>
               </button>
             ))
@@ -215,8 +245,8 @@ export function ToolsHubView({
           ) : (
             photos.map((m) => (
               <button key={m.id} type="button" onClick={() => onSelectMember(m)} className="overflow-hidden rounded-2xl border border-[var(--mfs-border)] bg-[var(--mfs-surface)] text-start hover:border-[#D9B44A]">
-                <img src={m.photoThumb} alt={m.name} className="h-44 w-full object-cover" />
-                <div className="p-3 text-sm font-bold text-[var(--mfs-text)] truncate">{m.name}</div>
+                <img src={m.photoThumb} alt={translateMemberText(m.name, language)} className="h-44 w-full object-cover" />
+                <div className="p-3 text-sm font-bold text-[var(--mfs-text)] truncate">{translateMemberText(m.name, language)}</div>
               </button>
             ))
           )}
@@ -234,7 +264,7 @@ export function ToolsHubView({
                 <div className="flex flex-wrap gap-2">
                   {d.group.map((m) => (
                     <button key={m.id} type="button" onClick={() => onSelectMember(m)} className="rounded-lg bg-[var(--mfs-surface-muted)] px-3 py-1.5 text-xs font-semibold hover:underline">
-                      {m.name} {m.city ? `(${m.city})` : ''}
+                      {translateMemberText(m.name, language)} {m.city ? `(${translateMemberText(m.city, language)})` : ''}
                     </button>
                   ))}
                 </div>
@@ -244,102 +274,114 @@ export function ToolsHubView({
         </div>
       )}
 
-      {activeTool === 'map' && <FamilyMapTool cityGroups={cityGroups} onSelectMember={onSelectMember} />}
-      {activeTool === 'card_editor' && <MemberCardEditor members={members} />}
-      {activeTool === 'tree' && <FamilyTreeTool members={members} onSelectMember={onSelectMember} />}
-      {activeTool === 'relationship' && <RelationshipTool members={members} />}
+      {activeTool === 'map' && <FamilyMapTool language={language} cityGroups={cityGroups} onSelectMember={onSelectMember} />}
+      {activeTool === 'card_editor' && <MemberCardEditor language={language} members={members} />}
+      {activeTool === 'tree' && <FamilyTreeTool language={language} members={members} onSelectMember={onSelectMember} />}
+      {activeTool === 'relationship' && <RelationshipTool language={language} members={members} />}
 
       {activeTool === 'branches' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {branchGroups.map(([br, list]) => (
             <button key={br} type="button" onClick={() => onOpenBranchFilter(br === 'General' ? '' : br)} className="rounded-2xl border border-[var(--mfs-border)] bg-[var(--mfs-surface)] p-5 text-start hover:border-[#D9B44A]">
               <div className="text-3xl font-extrabold text-[var(--mfs-text)] tabular-nums">{list.length}</div>
-              <div className="mt-1 text-sm font-bold text-[var(--mfs-text)]">{br}</div>
-              <div className="mt-1 text-xs text-[var(--mfs-text-muted)]">Tap to filter members</div>
+              <div className="mt-1 text-sm font-bold text-[var(--mfs-text)]">{translateMemberText(br, language)}</div>
+              <div className="mt-1 text-xs text-[var(--mfs-text-muted)]">
+                {language === 'ur' ? 'فلٹر کرنے کے لیے ٹیپ کریں' : language === 'sd' ? 'فلٽر ڪرڻ لاءِ ٽيپ ڪريو' : 'Tap to filter members'}
+              </div>
             </button>
           ))}
         </div>
       )}
 
       {activeTool === 'ledger' && (
-        <LedgerTool
-          uid={uid}
-          items={ledger}
-          hasMore={ledgerMore}
-          onRefresh={async () => {
-            const res = await listLedgerPage(uid, null);
-            setLedger(res.items); setLedgerCursor(res.lastDoc); setLedgerMore(res.hasMore);
-          }}
-          onLoadMore={async () => {
-            const res = await listLedgerPage(uid, ledgerCursor);
-            setLedger((p) => [...p, ...res.items]); setLedgerCursor(res.lastDoc); setLedgerMore(res.hasMore);
-          }}
-        />
+        readOnly ? <EmptyCard text={cloudSignInNote} /> : (
+          <LedgerTool
+            uid={uid}
+            items={ledger}
+            hasMore={ledgerMore}
+            onRefresh={async () => {
+              const res = await listLedgerPage(uid, null);
+              setLedger(res.items); setLedgerCursor(res.lastDoc); setLedgerMore(res.hasMore);
+            }}
+            onLoadMore={async () => {
+              const res = await listLedgerPage(uid, ledgerCursor);
+              setLedger((p) => [...p, ...res.items]); setLedgerCursor(res.lastDoc); setLedgerMore(res.hasMore);
+            }}
+          />
+        )
       )}
 
       {activeTool === 'notes' && (
-        <NotesTool
-          uid={uid}
-          items={notes}
-          hasMore={notesMore}
-          onRefresh={async () => {
-            const res = await listNotesPage(uid, null);
-            setNotes(res.items); setNotesCursor(res.lastDoc); setNotesMore(res.hasMore);
-          }}
-          onLoadMore={async () => {
-            const res = await listNotesPage(uid, notesCursor);
-            setNotes((p) => [...p, ...res.items]); setNotesCursor(res.lastDoc); setNotesMore(res.hasMore);
-          }}
-        />
+        readOnly ? <EmptyCard text={cloudSignInNote} /> : (
+          <NotesTool
+            uid={uid}
+            items={notes}
+            hasMore={notesMore}
+            onRefresh={async () => {
+              const res = await listNotesPage(uid, null);
+              setNotes(res.items); setNotesCursor(res.lastDoc); setNotesMore(res.hasMore);
+            }}
+            onLoadMore={async () => {
+              const res = await listNotesPage(uid, notesCursor);
+              setNotes((p) => [...p, ...res.items]); setNotesCursor(res.lastDoc); setNotesMore(res.hasMore);
+            }}
+          />
+        )
       )}
 
       {activeTool === 'marriages' && (
-        <MarriagesTool
-          uid={uid}
-          items={marriages}
-          hasMore={marriagesMore}
-          onRefresh={async () => {
-            const res = await listMarriagesPage(uid, null);
-            setMarriages(res.items); setMarriagesCursor(res.lastDoc); setMarriagesMore(res.hasMore);
-          }}
-          onLoadMore={async () => {
-            const res = await listMarriagesPage(uid, marriagesCursor);
-            setMarriages((p) => [...p, ...res.items]); setMarriagesCursor(res.lastDoc); setMarriagesMore(res.hasMore);
-          }}
-        />
+        readOnly ? <EmptyCard text={cloudSignInNote} /> : (
+          <MarriagesTool
+            uid={uid}
+            items={marriages}
+            hasMore={marriagesMore}
+            onRefresh={async () => {
+              const res = await listMarriagesPage(uid, null);
+              setMarriages(res.items); setMarriagesCursor(res.lastDoc); setMarriagesMore(res.hasMore);
+            }}
+            onLoadMore={async () => {
+              const res = await listMarriagesPage(uid, marriagesCursor);
+              setMarriages((p) => [...p, ...res.items]); setMarriagesCursor(res.lastDoc); setMarriagesMore(res.hasMore);
+            }}
+          />
+        )
       )}
 
       {activeTool === 'events' && (
-        <EventsTool
-          uid={uid}
-          items={events}
-          hasMore={eventsMore}
-          onRefresh={async () => {
-            const res = await listEventsPage(uid, null);
-            setEvents(res.items); setEventsCursor(res.lastDoc); setEventsMore(res.hasMore);
-          }}
-          onLoadMore={async () => {
-            const res = await listEventsPage(uid, eventsCursor);
-            setEvents((p) => [...p, ...res.items]); setEventsCursor(res.lastDoc); setEventsMore(res.hasMore);
-          }}
-        />
+        readOnly ? <EmptyCard text={cloudSignInNote} /> : (
+          <EventsTool
+            uid={uid}
+            items={events}
+            hasMore={eventsMore}
+            onRefresh={async () => {
+              const res = await listEventsPage(uid, null);
+              setEvents(res.items); setEventsCursor(res.lastDoc); setEventsMore(res.hasMore);
+            }}
+            onLoadMore={async () => {
+              const res = await listEventsPage(uid, eventsCursor);
+              setEvents((p) => [...p, ...res.items]); setEventsCursor(res.lastDoc); setEventsMore(res.hasMore);
+            }}
+          />
+        )
       )}
 
       {activeTool === 'audit' && (
-        <div className="space-y-3">
-          {audits.length === 0 ? (
-            <EmptyCard text="No audit events logged yet." />
-          ) : (
-            audits.map((a) => (
-              <div key={a.id} className="rounded-2xl border border-[var(--mfs-border)] bg-[var(--mfs-surface)] p-4 flex items-center justify-between gap-4">
-                <div>
-                  <div className="text-sm font-bold text-[var(--mfs-text)]">{a.summary}</div>
-                  <div className="text-xs text-[var(--mfs-text-muted)]">{a.action} · {a.entity}</div>
+        readOnly ? <EmptyCard text={cloudSignInNote} /> : (
+          <div className="space-y-3">
+            {audits.length === 0 ? (
+              <EmptyCard text="No audit events logged yet." />
+            ) : (
+              audits.map((a) => (
+                <div key={a.id} className="rounded-2xl border border-[var(--mfs-border)] bg-[var(--mfs-surface)] p-4 flex items-center justify-between gap-4">
+                  <div>
+                    <div className="text-sm font-bold text-[var(--mfs-text)]">{a.summary}</div>
+                    <div className="text-xs text-[var(--mfs-text-muted)]">{a.action} · {a.entity}</div>
+                  </div>
                 </div>
-              </div>
-            ))
-          )}
-        </div>
+              ))
+            )}
+          </div>
+        )
       )}
     </div>
   );
@@ -354,9 +396,11 @@ function EmptyCard({ text }: { text: string }) {
 }
 
 function FamilyMapTool({
+  language,
   cityGroups,
   onSelectMember,
 }: {
+  language: LanguageCode;
   cityGroups: Array<[string, FamilyMember[]]>;
   onSelectMember: (m: FamilyMember) => void;
 }) {
@@ -435,14 +479,14 @@ function FamilyMapTool({
             <div className="flex items-center justify-between">
               <div className="font-bold text-[var(--mfs-text)] flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-[var(--mfs-primary)]" />
-                {city}
+                {translateMemberText(city, language)}
               </div>
               <span className="text-xs font-bold tabular-nums text-[var(--mfs-text-muted)]">{list.length}</span>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {list.map((m) => (
                 <button key={m.id} type="button" onClick={() => onSelectMember(m)} className="rounded-lg bg-[var(--mfs-surface-muted)] px-2.5 py-1 text-xs font-medium hover:underline">
-                  {m.name}
+                  {translateMemberText(m.name, language)}
                 </button>
               ))}
             </div>
@@ -453,18 +497,21 @@ function FamilyMapTool({
   );
 }
 
-function MemberCardEditor({ members }: { members: FamilyMember[] }) {
+function MemberCardEditor({ language, members }: { language: LanguageCode; members: FamilyMember[] }) {
   const [selectedId, setSelectedId] = useState(members[0]?.id ?? '');
   const [cardHeading, setCardHeading] = useState('MFS98 Family Identity Card');
   const member = members.find((m) => m.id === selectedId);
+  const displayName = member ? translateMemberText(member.name, language) : '';
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <div className="rounded-2xl border border-[var(--mfs-border)] bg-[var(--mfs-surface)] p-5 space-y-4">
         <div>
-          <label className="block text-xs font-semibold text-[var(--mfs-text-muted)] mb-1">Select Member</label>
+          <label className="block text-xs font-semibold text-[var(--mfs-text-muted)] mb-1">
+            {language === 'ur' ? 'رکن منتخب کریں' : language === 'sd' ? 'ميمبر چونڊيو' : 'Select Member'}
+          </label>
           <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)} className="min-h-[44px] w-full rounded-xl border border-[var(--mfs-border)] bg-[var(--mfs-surface-muted)] px-3 text-sm">
-            {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            {members.map((m) => <option key={m.id} value={m.id}>{translateMemberText(m.name, language)}</option>)}
           </select>
         </div>
         <div>
@@ -488,15 +535,15 @@ function MemberCardEditor({ members }: { members: FamilyMember[] }) {
           </div>
           <div className="p-5 flex items-center gap-4">
             <div className="h-20 w-20 shrink-0 rounded-2xl border-2 border-[#D9B44A] overflow-hidden bg-emerald-50 flex items-center justify-center font-extrabold text-emerald-800 text-xl">
-              {member.photoThumb ? <img src={member.photoThumb} alt={member.name} className="h-full w-full object-cover" /> : member.name.slice(0, 2).toUpperCase()}
+              {member.photoThumb ? <img src={member.photoThumb} alt={displayName} className="h-full w-full object-cover" /> : getMemberInitials(displayName)}
             </div>
             <div className="text-xs space-y-1">
-              <div className="text-base font-extrabold">{member.name}</div>
-              {member.fatherName && <div>Father: <strong>{member.fatherName}</strong></div>}
-              {member.branch && <div>Branch: <strong>{member.branch}</strong></div>}
-              {member.bloodGroup && <div>Blood: <strong>{member.bloodGroup}</strong></div>}
-              {member.phone && <div className="tabular-nums">Phone: <strong>{member.phone}</strong></div>}
-              {member.city && <div>City: <strong>{member.city}</strong></div>}
+              <div className="text-base font-extrabold">{displayName}</div>
+              {member.fatherName && <div>{language === 'ur' ? 'والد:' : language === 'sd' ? 'پيءُ:' : 'Father:'} <strong>{translateMemberText(member.fatherName, language)}</strong></div>}
+              {member.branch && <div>{language === 'ur' ? 'شاخ/گاؤں:' : language === 'sd' ? 'شاخ/ڳوٺ:' : 'Branch:'} <strong>{translateMemberText(member.branch, language)}</strong></div>}
+              {member.bloodGroup && <div>{language === 'ur' ? 'بلڈ گروپ:' : language === 'sd' ? 'بلڊ گروپ:' : 'Blood:'} <strong>{member.bloodGroup}</strong></div>}
+              {member.phone && <div className="tabular-nums">{language === 'ur' ? 'فون:' : language === 'sd' ? 'فون:' : 'Phone:'} <strong>{member.phone}</strong></div>}
+              {member.city && <div>{language === 'ur' ? 'شہر:' : language === 'sd' ? 'شهر:' : 'City:'} <strong>{translateMemberText(member.city, language)}</strong></div>}
             </div>
           </div>
         </div>
@@ -505,7 +552,7 @@ function MemberCardEditor({ members }: { members: FamilyMember[] }) {
   );
 }
 
-function FamilyTreeTool({ members, onSelectMember }: { members: FamilyMember[]; onSelectMember: (m: FamilyMember) => void }) {
+function FamilyTreeTool({ language, members, onSelectMember }: { language: LanguageCode; members: FamilyMember[]; onSelectMember: (m: FamilyMember) => void }) {
   const childrenByParent = useMemo(() => {
     const map = new Map<string, FamilyMember[]>();
     for (const m of members) {
@@ -526,9 +573,13 @@ function FamilyTreeTool({ members, onSelectMember }: { members: FamilyMember[]; 
           onClick={() => onSelectMember(m)}
           className="rounded-xl border border-[var(--mfs-border)] bg-[var(--mfs-surface)] px-4 py-2.5 text-start hover:border-[#D9B44A] shadow-xs"
         >
-          <div className="text-sm font-bold text-[var(--mfs-text)]">{m.name}</div>
+          <div className="text-sm font-bold text-[var(--mfs-text)]">{translateMemberText(m.name, language)}</div>
           <div className="text-[11px] text-[var(--mfs-text-muted)]">
-            {m.spouseName ? `Spouse: ${m.spouseName}` : m.branch || m.gender}
+            {m.spouseName
+              ? `${language === 'ur' ? 'شریک حیات:' : language === 'sd' ? 'جيون ساٿي:' : 'Spouse:'} ${translateMemberText(m.spouseName, language)}`
+              : m.branch
+              ? translateMemberText(m.branch, language)
+              : translateMemberGender(m.gender, language)}
           </div>
         </button>
         {kids.length > 0 && (
@@ -551,7 +602,7 @@ function FamilyTreeTool({ members, onSelectMember }: { members: FamilyMember[]; 
   );
 }
 
-function RelationshipTool({ members }: { members: FamilyMember[] }) {
+function RelationshipTool({ language, members }: { language: LanguageCode; members: FamilyMember[] }) {
   const [fromId, setFromId] = useState(members[0]?.id ?? '');
   const [toId, setToId] = useState(members[1]?.id ?? '');
   const result = useMemo(() => findRelationship(members, fromId, toId), [members, fromId, toId]);
@@ -560,12 +611,12 @@ function RelationshipTool({ members }: { members: FamilyMember[] }) {
     <div className="rounded-3xl border border-[var(--mfs-border)] bg-[var(--mfs-surface)] p-6 space-y-4 max-w-2xl">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <select value={fromId} onChange={(e) => setFromId(e.target.value)} className="min-h-[46px] rounded-xl border border-[var(--mfs-border)] bg-[var(--mfs-surface-muted)] px-3 text-sm">
-          <option value="">First Member</option>
-          {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          <option value="">{language === 'ur' ? 'پہلا رکن' : language === 'sd' ? 'پهريون ميمبر' : 'First Member'}</option>
+          {members.map((m) => <option key={m.id} value={m.id}>{translateMemberText(m.name, language)}</option>)}
         </select>
         <select value={toId} onChange={(e) => setToId(e.target.value)} className="min-h-[46px] rounded-xl border border-[var(--mfs-border)] bg-[var(--mfs-surface-muted)] px-3 text-sm">
-          <option value="">Second Member</option>
-          {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          <option value="">{language === 'ur' ? 'دوسرا رکن' : language === 'sd' ? 'ٻيو ميمبر' : 'Second Member'}</option>
+          {members.map((m) => <option key={m.id} value={m.id}>{translateMemberText(m.name, language)}</option>)}
         </select>
       </div>
       <div className="rounded-2xl bg-[var(--mfs-surface-muted)] p-4 text-sm font-semibold text-[var(--mfs-text)]">

@@ -12,6 +12,8 @@ export function AuthScreen({
   isSigningIn,
   error,
   onOpenCeoLogin,
+  onBrowseOffline,
+  builtInCount = 170,
 }: {
   strings: MfsStrings;
   language: LanguageCode;
@@ -20,6 +22,8 @@ export function AuthScreen({
   isSigningIn: boolean;
   error: string | null;
   onOpenCeoLogin: () => void;
+  onBrowseOffline?: () => void;
+  builtInCount?: number;
 }) {
   return (
     <div dir={strings.dir} className="min-h-screen bg-[var(--mfs-bg)] text-[var(--mfs-text)] flex flex-col lg:flex-row">
@@ -131,6 +135,24 @@ export function AuthScreen({
               <ShieldCheck className="h-4 w-4 text-[#A8831F]" />
               <span>{strings.ceoLoginShortcut}</span>
             </button>
+
+            {onBrowseOffline && (
+              <button
+                type="button"
+                data-testid="browse_offline_directory"
+                onClick={onBrowseOffline}
+                className="min-h-[48px] w-full rounded-full border border-[#087A50]/35 bg-[#087A50]/10 px-5 text-sm font-bold text-[#064E3B] dark:text-[#6EE7B7] hover:bg-[#087A50]/15 transition-colors flex items-center justify-center gap-2"
+              >
+                <Users className="h-4 w-4" />
+                <span>
+                  {language === 'ur'
+                    ? `فیملی ڈائریکٹری کھولیں (${builtInCount} اراکین)`
+                    : language === 'sd'
+                    ? `خانداني ڊائريڪٽري کوليو (${builtInCount} ميمبر)`
+                    : `Open Family Directory (${builtInCount} Members)`}
+                </span>
+              </button>
+            )}
 
             <PWAInstallButton strings={strings} variant="button" />
           </div>

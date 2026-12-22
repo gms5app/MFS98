@@ -1,30 +1,40 @@
 import { useMemo, useState } from 'react';
 import { Search, SlidersHorizontal, X, UserPlus, Phone, MapPin } from 'lucide-react';
 import type { MfsStrings } from '../lib/i18n';
-import type { FamilyMember, MemberFilter } from '../types/mfs';
+import type { FamilyMember, LanguageCode, MemberFilter } from '../types/mfs';
 import { computeMemberAge, filterMembers } from '../lib/familyStats';
+import {
+  formatMemberAge,
+  getMemberInitials,
+  getParentPrefix,
+  translateCategoryLabel,
+  translateMemberGender,
+  translateMemberStatus,
+  translateMemberText,
+} from '../lib/memberI18n';
 
-const CATEGORIES = [
-  { id: 'all', label: 'All' },
-  { id: 'live', label: 'Live' },
-  { id: 'death', label: 'Death' },
-  { id: 'male', label: 'Male' },
-  { id: 'female', label: 'Female' },
-  { id: 'married', label: 'Married' },
-  { id: 'single', label: 'Single' },
-  { id: 'widow', label: 'Widow' },
-  { id: 'second_marriage', label: 'Second Marriage' },
-  { id: 'red_line', label: 'Red Line' },
-  { id: 'no_date', label: 'No Date' },
-  { id: 'hafiz', label: 'Hafiz' },
-  { id: 'alim', label: 'Alim' },
-  { id: 'ali_nawaz', label: 'Ali Nawaz' },
-  { id: 'bachal_shah', label: 'Bachal Shah' },
-  { id: 'bus_stand', label: 'Bus Stand' },
+const CATEGORY_IDS = [
+  'all',
+  'live',
+  'death',
+  'male',
+  'female',
+  'married',
+  'single',
+  'widow',
+  'second_marriage',
+  'red_line',
+  'no_date',
+  'hafiz',
+  'alim',
+  'ali_nawaz',
+  'bachal_shah',
+  'bus_stand',
 ];
 
 export function MembersDirectory({
   strings,
+  language,
   members,
   filter,
   onChangeFilter,
@@ -34,6 +44,7 @@ export function MembersDirectory({
   onAddNew,
 }: {
   strings: MfsStrings;
+  language: LanguageCode;
   members: FamilyMember[];
   filter: MemberFilter;
   onChangeFilter: (f: MemberFilter) => void;
@@ -44,14 +55,29 @@ export function MembersDirectory({
 }) {
   const [showAdvanced, setShowAdvanced] = useState(false);
 
-  const branches = useMemo(
-    () => Array.from(new Set(members.map((m) => m.branch).filter(Boolean) as string[])).sort(),
-    [members]
-  );
-  const cities = useMemo(
-    () => Array.from(new Set(members.map((m) => m.city).filter(Boolean) as string[])).sort(),
-    [members]
-  );
+  const branches = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const m of members) {
+      if (!m.branch) continue;
+      const key = translateMemberText(m.branch, 'en').toLowerCase();
+      if (!seen.has(key)) seen.set(key, m.branch);
+    }
+    return Array.from(seen.values()).sort((a, b) =>
+      translateMemberText(a, language).localeCompare(translateMemberText(b, language))
+    );
+  }, [members, language]);
+
+  const cities = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const m of members) {
+      if (!m.city) continue;
+      const key = translateMemberText(m.city, 'en').toLowerCase();
+      if (!seen.has(key)) seen.set(key, m.city);
+    }
+    return Array.from(seen.values()).sort((a, b) =>
+      translateMemberText(a, language).localeCompare(translateMemberText(b, language))
+    );
+  }, [members, language]);
 
   const filtered = useMemo(() => filterMembers(members, filter, ageLimit), [members, filter, ageLimit]);
 
@@ -93,7 +119,7 @@ export function MembersDirectory({
             }`}
           >
             <SlidersHorizontal className="h-4 w-4" />
-            <span>Filters</span>
+            <span>{language === 'ur' ? 'فلٹرز' : language === 'sd' ? 'فلٽر' : 'Filters'}</span>
           </button>
 
           <button
@@ -108,18 +134,18 @@ export function MembersDirectory({
 
         {/* Category Filter Strip */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          {CATEGORIES.map((c) => (
+          {CATEGORY_IDS.map((id) => (
             <button
-              key={c.id}
+              key={id}
               type="button"
-              onClick={() => onChangeFilter({ ...filter, category: c.id })}
+              onClick={() => onChangeFilter({ ...filter, category: id })}
               className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition-colors ${
-                filter.category === c.id
+                filter.category === id
                   ? 'bg-[var(--mfs-primary)] text-white'
                   : 'bg-[var(--mfs-surface-muted)] text-[var(--mfs-text-muted)] hover:text-[var(--mfs-text)]'
               }`}
             >
-              {c.label}
+              {translateCategoryLabel(id, language)}
             </button>
           ))}
         </div>
@@ -131,9 +157,9 @@ export function MembersDirectory({
               onChange={(e) => onChangeFilter({ ...filter, status: e.target.value as MemberFilter['status'] })}
               className="min-h-[44px] rounded-xl border border-[var(--mfs-border)] bg-[var(--mfs-surface-muted)] px-3 text-sm text-[var(--mfs-text)]"
             >
-              <option value="All">Status: All</option>
-              <option value="Live">Live</option>
-              <option value="Death">Death</option>
+              <option value="All">{language === 'ur' ? 'حالت: سب' : language === 'sd' ? 'حالت: سڀ' : 'Status: All'}</option>
+              <option value="Live">{translateMemberStatus('Live', language)}</option>
+              <option value="Death">{translateMemberStatus('Death', language)}</option>
             </select>
 
             <select
@@ -142,7 +168,9 @@ export function MembersDirectory({
               className="min-h-[44px] rounded-xl border border-[var(--mfs-border)] bg-[var(--mfs-surface-muted)] px-3 text-sm text-[var(--mfs-text)]"
             >
               <option value="">{strings.allBranches}</option>
-              {branches.map((b) => <option key={b} value={b}>{b}</option>)}
+              {branches.map((b) => (
+                <option key={b} value={b}>{translateMemberText(b, language)}</option>
+              ))}
             </select>
 
             <select
@@ -151,12 +179,14 @@ export function MembersDirectory({
               className="min-h-[44px] rounded-xl border border-[var(--mfs-border)] bg-[var(--mfs-surface-muted)] px-3 text-sm text-[var(--mfs-text)]"
             >
               <option value="">{strings.allCities}</option>
-              {cities.map((c) => <option key={c} value={c}>{c}</option>)}
+              {cities.map((c) => (
+                <option key={c} value={c}>{translateMemberText(c, language)}</option>
+              ))}
             </select>
 
             <input
               type="number"
-              placeholder="Birth Year From"
+              placeholder={language === 'ur' ? 'پیدائش سال سے' : language === 'sd' ? 'پيدائش سال کان' : 'Birth Year From'}
               value={filter.birthYearFrom}
               onChange={(e) => onChangeFilter({ ...filter, birthYearFrom: e.target.value })}
               className="min-h-[44px] rounded-xl border border-[var(--mfs-border)] bg-[var(--mfs-surface-muted)] px-3 text-sm text-[var(--mfs-text)]"
@@ -167,10 +197,10 @@ export function MembersDirectory({
               onChange={(e) => onChangeFilter({ ...filter, birthMonth: e.target.value })}
               className="min-h-[44px] rounded-xl border border-[var(--mfs-border)] bg-[var(--mfs-surface-muted)] px-3 text-sm text-[var(--mfs-text)]"
             >
-              <option value="">Birth Month: All</option>
+              <option value="">{language === 'ur' ? 'پیدائش کا مہینہ: سب' : language === 'sd' ? 'پيدائش مهينو: سڀ' : 'Birth Month: All'}</option>
               {Array.from({ length: 12 }, (_, i) => (
                 <option key={i + 1} value={String(i + 1)}>
-                  {new Date(2000, i, 1).toLocaleString(undefined, { month: 'long' })}
+                  {new Date(2000, i, 1).toLocaleString(language === 'en' ? 'en' : 'ur', { month: 'long' })}
                 </option>
               ))}
             </select>
@@ -180,8 +210,19 @@ export function MembersDirectory({
 
       {/* Results Count */}
       <div className="flex items-center justify-between px-1 text-xs font-semibold text-[var(--mfs-text-muted)]">
-        <span className="tabular-nums">{filtered.length} of {members.length} members</span>
-        {filter.category !== 'all' && <span>Category: {filter.category.replace('_', ' ')}</span>}
+        <span className="tabular-nums">
+          {language === 'ur'
+            ? `${members.length} میں سے ${filtered.length} اراکین`
+            : language === 'sd'
+            ? `${members.length} مان ${filtered.length} ميمبر`
+            : `${filtered.length} of ${members.length} members`}
+        </span>
+        {filter.category !== 'all' && (
+          <span>
+            {language === 'ur' ? 'قسم: ' : language === 'sd' ? 'قسم: ' : 'Category: '}
+            {translateCategoryLabel(filter.category, language)}
+          </span>
+        )}
       </div>
 
       {/* Member Cards or Empty State */}
@@ -204,11 +245,11 @@ export function MembersDirectory({
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {filtered.map((m) => {
             const age = computeMemberAge(m);
-            const initials = m.name
-              .split(/\s+/)
-              .slice(0, 2)
-              .map((w) => w[0]?.toUpperCase() || '')
-              .join('');
+            const displayName = translateMemberText(m.name, language);
+            const displayFather = translateMemberText(m.fatherName, language);
+            const displayBranch = translateMemberText(m.branch, language);
+            const displayCity = translateMemberText(m.city, language);
+            const initials = getMemberInitials(displayName);
             return (
               <button
                 key={m.id}
@@ -218,31 +259,33 @@ export function MembersDirectory({
               >
                 <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-[#D9B44A]/50 bg-[var(--mfs-primary)]/10 flex items-center justify-center text-base font-extrabold text-[var(--mfs-primary)]">
                   {m.photoThumb ? (
-                    <img src={m.photoThumb} alt={m.name} className="h-full w-full object-cover" />
+                    <img src={m.photoThumb} alt={displayName} className="h-full w-full object-cover" />
                   ) : (
-                    initials || 'M'
+                    initials
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="truncate text-base font-bold text-[var(--mfs-text)]">{m.name}</div>
+                    <div className="truncate text-base font-bold text-[var(--mfs-text)]">{displayName}</div>
                     <span
                       className={`shrink-0 text-xs font-bold ${
                         m.status === 'Live' ? 'text-[#0F7A3E] dark:text-emerald-300' : 'text-[#B91C1C] dark:text-red-300'
                       }`}
                     >
-                      {m.status === 'Live' ? strings.live : strings.death}
+                      {translateMemberStatus(m.status, language)}
                     </span>
                   </div>
                   <div className="mt-0.5 truncate text-xs text-[var(--mfs-text-muted)]">
-                    {m.fatherName ? `s/o ${m.fatherName}` : m.branch || m.gender}
-                    {age !== null ? ` · ${age} yrs` : ''}
+                    {displayFather
+                      ? `${getParentPrefix(m.gender, language)} ${displayFather}`
+                      : displayBranch || translateMemberGender(m.gender, language)}
+                    {age !== null ? ` · ${formatMemberAge(age, language)}` : ''}
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-[var(--mfs-text-muted)]">
-                    {m.city && (
+                    {displayCity && (
                       <span className="flex items-center gap-1 truncate">
                         <MapPin className="h-3.5 w-3.5 shrink-0" />
-                        {m.city}
+                        {displayCity}
                       </span>
                     )}
                     {!privacyHideDetails && m.phone && (

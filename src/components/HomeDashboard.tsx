@@ -17,8 +17,9 @@ import {
   Plus,
 } from 'lucide-react';
 import type { MfsStrings } from '../lib/i18n';
-import type { FamilyMember } from '../types/mfs';
+import type { FamilyMember, LanguageCode } from '../types/mfs';
 import { computeFamilyStats, getUpcomingBirthdays } from '../lib/familyStats';
+import { translateCategoryLabel, translateMemberText } from '../lib/memberI18n';
 import { MfsSoftIconBadge, MfsStatNumber } from './MfsPrimitives';
 
 function getHijriDateString(date: Date): string {
@@ -35,6 +36,7 @@ function getHijriDateString(date: Date): string {
 
 export function HomeDashboard({
   strings,
+  language,
   userName,
   isOnline,
   isDark,
@@ -47,6 +49,7 @@ export function HomeDashboard({
   onAddNew,
 }: {
   strings: MfsStrings;
+  language: LanguageCode;
   userName: string;
   isOnline: boolean;
   isDark: boolean;
@@ -139,7 +142,9 @@ export function HomeDashboard({
                 <MfsStatNumber value={stats.total} />
               </div>
               <p className="mt-2 text-xs text-[var(--mfs-text-muted)]">
-                {stats.aliNawaz} Ali Nawaz · {stats.bachalShah} Bachal Shah · {stats.busStand} Bus Stand
+                {stats.aliNawaz} {translateCategoryLabel('ali_nawaz', language)} · {stats.bachalShah}{' '}
+                {translateCategoryLabel('bachal_shah', language)} · {stats.busStand}{' '}
+                {translateCategoryLabel('bus_stand', language)}
               </p>
             </div>
             <div className="flex flex-col gap-2.5 min-w-[140px]">
@@ -284,9 +289,22 @@ export function HomeDashboard({
                 onClick={() => onSelectMember(b.member)}
                 className="min-w-[190px] shrink-0 rounded-2xl border border-[var(--mfs-border)] bg-[var(--mfs-surface-muted)] p-3.5 text-start hover:border-[#D9B44A] transition-colors mfs-press"
               >
-                <div className="text-sm font-bold text-[var(--mfs-text)] truncate">{b.member.name}</div>
+                <div className="text-sm font-bold text-[var(--mfs-text)] truncate">
+                  {translateMemberText(b.member.name, language)}
+                </div>
                 <div className="mt-1 text-xs text-[var(--mfs-text-muted)] tabular-nums">
-                  {b.daysUntil === 0 ? 'Today' : `In ${b.daysUntil} day${b.daysUntil === 1 ? '' : 's'}`} · {b.member.dob}
+                  {b.daysUntil === 0
+                    ? language === 'ur'
+                      ? 'آج!'
+                      : language === 'sd'
+                      ? 'اڄ!'
+                      : 'Today'
+                    : language === 'ur'
+                    ? `${b.daysUntil} دن بعد`
+                    : language === 'sd'
+                    ? `${b.daysUntil} ڏينهن پوءِ`
+                    : `In ${b.daysUntil} day${b.daysUntil === 1 ? '' : 's'}`}{' '}
+                  · {b.member.dob}
                 </div>
               </button>
             ))}
