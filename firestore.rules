@@ -1,0 +1,370 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function optStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function optInt(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is int && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'phone', 'city', 'bio',
+          'lastBackupAt', 'memberCount', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && optStr(data, 'email', 160)
+        && optStr(data, 'phone', 40)
+        && optStr(data, 'city', 80)
+        && optStr(data, 'bio', 500)
+        && optStr(data, 'lastBackupAt', 64)
+        && optInt(data, 'memberCount', 0, 100000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFamilyMember(data, uid, memberId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'name', 'gender', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'name', 'nickname', 'gender', 'status', 'dob', 'age',
+          'bloodGroup', 'nic', 'education', 'occupation',
+          'fatherName', 'motherName', 'grandfatherName', 'grandmotherName', 'spouseName',
+          'relation', 'branch', 'fatherId', 'motherId', 'spouseId',
+          'maritalStatus', 'marriageDate', 'marriagePlace',
+          'phone', 'whatsapp', 'emergencyPhone', 'city', 'address',
+          'deathDate', 'deathLocation', 'burialDate', 'photoThumb',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == memberId
+        && data.ownerUid == uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.gender in ['Male', 'Female', 'Kids']
+        && data.status in ['Live', 'Death']
+        && (!('maritalStatus' in data) || data.maritalStatus in ['Married', 'Single', 'Widowed', 'Second marriage'])
+        && optStr(data, 'nickname', 80)
+        && optStr(data, 'dob', 20)
+        && optInt(data, 'age', 0, 150)
+        && optStr(data, 'bloodGroup', 10)
+        && optStr(data, 'nic', 30)
+        && optStr(data, 'education', 120)
+        && optStr(data, 'occupation', 120)
+        && optStr(data, 'fatherName', 120)
+        && optStr(data, 'motherName', 120)
+        && optStr(data, 'grandfatherName', 120)
+        && optStr(data, 'grandmotherName', 120)
+        && optStr(data, 'spouseName', 120)
+        && optStr(data, 'relation', 80)
+        && optStr(data, 'branch', 80)
+        && optStr(data, 'fatherId', 128)
+        && optStr(data, 'motherId', 128)
+        && optStr(data, 'spouseId', 128)
+        && optStr(data, 'marriageDate', 20)
+        && optStr(data, 'marriagePlace', 120)
+        && optStr(data, 'phone', 40)
+        && optStr(data, 'whatsapp', 40)
+        && optStr(data, 'emergencyPhone', 40)
+        && optStr(data, 'city', 80)
+        && optStr(data, 'address', 240)
+        && optStr(data, 'deathDate', 20)
+        && optStr(data, 'deathLocation', 120)
+        && optStr(data, 'burialDate', 20)
+        && optStr(data, 'photoThumb', 40000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLedgerEntry(data, uid, entryId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'title', 'type', 'amount', 'date', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'title', 'type', 'amount', 'category', 'date', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.id == entryId
+        && data.ownerUid == uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.type in ['income', 'expense']
+        && data.amount is number && data.amount >= 0 && data.amount <= 1000000000
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 20
+        && optStr(data, 'category', 60)
+        && optStr(data, 'notes', 400)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFamilyNote(data, uid, noteId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'title', 'body', 'date', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'title', 'body', 'date', 'createdAt', 'updatedAt'])
+        && data.id == noteId
+        && data.ownerUid == uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.body is string && data.body.size() <= 4000
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 20
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMarriageRecord(data, uid, recordId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'memberName', 'spouseName', 'date', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'memberName', 'spouseName', 'date', 'marriageType',
+          'place', 'registrar', 'mehr', 'witnesses', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.id == recordId
+        && data.ownerUid == uid
+        && data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 120
+        && data.spouseName is string && data.spouseName.size() >= 1 && data.spouseName.size() <= 120
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 20
+        && optStr(data, 'marriageType', 60)
+        && optStr(data, 'place', 120)
+        && optStr(data, 'registrar', 120)
+        && optStr(data, 'mehr', 80)
+        && optStr(data, 'witnesses', 240)
+        && optStr(data, 'notes', 600)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFamilyEvent(data, uid, eventId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'title', 'date', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'title', 'eventType', 'date', 'time', 'place', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.id == eventId
+        && data.ownerUid == uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 20
+        && optStr(data, 'eventType', 60)
+        && optStr(data, 'time', 20)
+        && optStr(data, 'place', 140)
+        && optStr(data, 'notes', 600)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, uid, messageId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'room', 'senderName', 'text', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'room', 'senderName', 'text', 'createdAt'])
+        && data.id == messageId
+        && data.ownerUid == uid
+        && data.room is string && data.room.size() >= 1 && data.room.size() <= 60
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 1500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data, uid, logId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'action', 'entity', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'action', 'entity', 'summary', 'createdAt'])
+        && data.id == logId
+        && data.ownerUid == uid
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 80
+        && data.entity is string && data.entity.size() >= 1 && data.entity.size() <= 80
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function isValidApprovalRequest(data, uid, requestId) {
+      return data.keys().hasAll(['id', 'ownerUid', 'requesterName', 'summary', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'requesterName', 'summary', 'status', 'createdAt', 'updatedAt'])
+        && data.id == requestId
+        && data.ownerUid == uid
+        && data.requesterName is string && data.requesterName.size() >= 1 && data.requesterName.size() <= 120
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Per-user root document
+    match /users/{uid} {
+      allow get: if isValidId(uid) && isOwner(uid);
+      allow list: if false;
+      allow create: if isValidId(uid) && isOwner(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) && isOwner(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'phone', 'city', 'bio', 'lastBackupAt', 'memberCount', 'updatedAt'
+        ]);
+      allow delete: if isValidId(uid) && isOwner(uid);
+
+      match /members/{memberId} {
+        allow get: if isValidId(uid) && isValidId(memberId) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid);
+        allow create: if isValidId(uid) && isValidId(memberId) && isOwner(uid)
+          && isValidFamilyMember(incoming(), uid, memberId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(memberId) && isOwner(uid)
+          && isValidFamilyMember(incoming(), uid, memberId)
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'nickname', 'gender', 'status', 'dob', 'age',
+            'bloodGroup', 'nic', 'education', 'occupation',
+            'fatherName', 'motherName', 'grandfatherName', 'grandmotherName', 'spouseName',
+            'relation', 'branch', 'fatherId', 'motherId', 'spouseId',
+            'maritalStatus', 'marriageDate', 'marriagePlace',
+            'phone', 'whatsapp', 'emergencyPhone', 'city', 'address',
+            'deathDate', 'deathLocation', 'burialDate', 'photoThumb', 'updatedAt'
+          ]);
+        allow delete: if isValidId(uid) && isValidId(memberId) && isOwner(uid);
+      }
+
+      match /ledger/{entryId} {
+        allow get: if isValidId(uid) && isValidId(entryId) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid);
+        allow create: if isValidId(uid) && isValidId(entryId) && isOwner(uid)
+          && isValidLedgerEntry(incoming(), uid, entryId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(entryId) && isOwner(uid)
+          && isValidLedgerEntry(incoming(), uid, entryId)
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'type', 'amount', 'category', 'date', 'notes', 'updatedAt'
+          ]);
+        allow delete: if isValidId(uid) && isValidId(entryId) && isOwner(uid);
+      }
+
+      match /notes/{noteId} {
+        allow get: if isValidId(uid) && isValidId(noteId) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid);
+        allow create: if isValidId(uid) && isValidId(noteId) && isOwner(uid)
+          && isValidFamilyNote(incoming(), uid, noteId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(noteId) && isOwner(uid)
+          && isValidFamilyNote(incoming(), uid, noteId)
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'body', 'date', 'updatedAt'
+          ]);
+        allow delete: if isValidId(uid) && isValidId(noteId) && isOwner(uid);
+      }
+
+      match /marriages/{recordId} {
+        allow get: if isValidId(uid) && isValidId(recordId) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid);
+        allow create: if isValidId(uid) && isValidId(recordId) && isOwner(uid)
+          && isValidMarriageRecord(incoming(), uid, recordId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(recordId) && isOwner(uid)
+          && isValidMarriageRecord(incoming(), uid, recordId)
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'memberName', 'spouseName', 'date', 'marriageType',
+            'place', 'registrar', 'mehr', 'witnesses', 'notes', 'updatedAt'
+          ]);
+        allow delete: if isValidId(uid) && isValidId(recordId) && isOwner(uid);
+      }
+
+      match /events/{eventId} {
+        allow get: if isValidId(uid) && isValidId(eventId) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid);
+        allow create: if isValidId(uid) && isValidId(eventId) && isOwner(uid)
+          && isValidFamilyEvent(incoming(), uid, eventId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(eventId) && isOwner(uid)
+          && isValidFamilyEvent(incoming(), uid, eventId)
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'eventType', 'date', 'time', 'place', 'notes', 'updatedAt'
+          ]);
+        allow delete: if isValidId(uid) && isValidId(eventId) && isOwner(uid);
+      }
+
+      match /chat/{messageId} {
+        allow get: if isValidId(uid) && isValidId(messageId) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid);
+        allow create: if isValidId(uid) && isValidId(messageId) && isOwner(uid)
+          && isValidChatMessage(incoming(), uid, messageId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(uid) && isValidId(messageId) && isOwner(uid);
+      }
+
+      match /audit/{logId} {
+        allow get: if isValidId(uid) && isValidId(logId) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid);
+        allow create: if isValidId(uid) && isValidId(logId) && isOwner(uid)
+          && isValidAuditLog(incoming(), uid, logId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(uid) && isValidId(logId) && isOwner(uid);
+      }
+
+      match /approvals/{requestId} {
+        allow get: if isValidId(uid) && isValidId(requestId) && isOwner(uid);
+        allow list: if isValidId(uid) && isOwner(uid);
+        allow create: if isValidId(uid) && isValidId(requestId) && isOwner(uid)
+          && isValidApprovalRequest(incoming(), uid, requestId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(requestId) && isOwner(uid)
+          && isValidApprovalRequest(incoming(), uid, requestId)
+          && incoming().id == existing().id
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary', 'updatedAt']);
+        allow delete: if isValidId(uid) && isValidId(requestId) && isOwner(uid);
+      }
+    }
+  }
+}

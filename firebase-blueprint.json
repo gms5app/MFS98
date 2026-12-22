@@ -1,0 +1,219 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile, sync summary, and preferences metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "city": { "type": "string", "maxLength": 80 },
+        "bio": { "type": "string", "maxLength": 500 },
+        "lastBackupAt": { "type": "string", "maxLength": 64 },
+        "memberCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "FamilyMember": {
+      "title": "FamilyMember",
+      "description": "Individual family directory record isolated under the authenticated user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "nickname": { "type": "string", "maxLength": 80 },
+        "gender": { "type": "string", "enum": ["Male", "Female", "Kids"] },
+        "status": { "type": "string", "enum": ["Live", "Death"] },
+        "dob": { "type": "string", "maxLength": 20 },
+        "age": { "type": "integer" },
+        "bloodGroup": { "type": "string", "maxLength": 10 },
+        "nic": { "type": "string", "maxLength": 30 },
+        "education": { "type": "string", "maxLength": 120 },
+        "occupation": { "type": "string", "maxLength": 120 },
+        "fatherName": { "type": "string", "maxLength": 120 },
+        "motherName": { "type": "string", "maxLength": 120 },
+        "grandfatherName": { "type": "string", "maxLength": 120 },
+        "grandmotherName": { "type": "string", "maxLength": 120 },
+        "spouseName": { "type": "string", "maxLength": 120 },
+        "relation": { "type": "string", "maxLength": 80 },
+        "branch": { "type": "string", "maxLength": 80 },
+        "fatherId": { "type": "string", "maxLength": 128 },
+        "motherId": { "type": "string", "maxLength": 128 },
+        "spouseId": { "type": "string", "maxLength": 128 },
+        "maritalStatus": { "type": "string", "enum": ["Married", "Single", "Widowed", "Second marriage"] },
+        "marriageDate": { "type": "string", "maxLength": 20 },
+        "marriagePlace": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "whatsapp": { "type": "string", "maxLength": 40 },
+        "emergencyPhone": { "type": "string", "maxLength": 40 },
+        "city": { "type": "string", "maxLength": 80 },
+        "address": { "type": "string", "maxLength": 240 },
+        "deathDate": { "type": "string", "maxLength": 20 },
+        "deathLocation": { "type": "string", "maxLength": 120 },
+        "burialDate": { "type": "string", "maxLength": 20 },
+        "photoThumb": { "type": "string", "maxLength": 40000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "name", "gender", "status", "createdAt", "updatedAt"]
+    },
+    "LedgerEntry": {
+      "title": "LedgerEntry",
+      "description": "Family income or expense financial ledger entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 120 },
+        "type": { "type": "string", "enum": ["income", "expense"] },
+        "amount": { "type": "number" },
+        "category": { "type": "string", "maxLength": 60 },
+        "date": { "type": "string", "maxLength": 20 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "title", "type", "amount", "date", "createdAt", "updatedAt"]
+    },
+    "FamilyNote": {
+      "title": "FamilyNote",
+      "description": "Private family note or record memo.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 120 },
+        "body": { "type": "string", "maxLength": 4000 },
+        "date": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "title", "body", "date", "createdAt", "updatedAt"]
+    },
+    "MarriageRecord": {
+      "title": "MarriageRecord",
+      "description": "Nikah and marriage register entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "memberName": { "type": "string", "maxLength": 120 },
+        "spouseName": { "type": "string", "maxLength": 120 },
+        "date": { "type": "string", "maxLength": 20 },
+        "marriageType": { "type": "string", "maxLength": 60 },
+        "place": { "type": "string", "maxLength": 120 },
+        "registrar": { "type": "string", "maxLength": 120 },
+        "mehr": { "type": "string", "maxLength": 80 },
+        "witnesses": { "type": "string", "maxLength": 240 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "memberName", "spouseName", "date", "createdAt", "updatedAt"]
+    },
+    "FamilyEvent": {
+      "title": "FamilyEvent",
+      "description": "Family gathering or memorial event entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 140 },
+        "eventType": { "type": "string", "maxLength": 60 },
+        "date": { "type": "string", "maxLength": 20 },
+        "time": { "type": "string", "maxLength": 20 },
+        "place": { "type": "string", "maxLength": 140 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "title", "date", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Room-based internal family chat message.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "room": { "type": "string", "maxLength": 60 },
+        "senderName": { "type": "string", "maxLength": 120 },
+        "text": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "room", "senderName", "text", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Chronological history of family directory actions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "action": { "type": "string", "maxLength": 80 },
+        "entity": { "type": "string", "maxLength": 80 },
+        "summary": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "action", "entity", "summary", "createdAt"]
+    },
+    "ApprovalRequest": {
+      "title": "ApprovalRequest",
+      "description": "Family change or membership approval request in the admin panel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "requesterName": { "type": "string", "maxLength": 120 },
+        "summary": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "requesterName", "summary", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Per-user private profile and backup metadata."
+    },
+    "/users/{uid}/members/{memberId}": {
+      "schema": { "$ref": "FamilyMember" },
+      "description": "Per-user isolated family member records."
+    },
+    "/users/{uid}/ledger/{entryId}": {
+      "schema": { "$ref": "LedgerEntry" },
+      "description": "Per-user income and expense ledger entries."
+    },
+    "/users/{uid}/notes/{noteId}": {
+      "schema": { "$ref": "FamilyNote" },
+      "description": "Per-user family notes."
+    },
+    "/users/{uid}/marriages/{recordId}": {
+      "schema": { "$ref": "MarriageRecord" },
+      "description": "Per-user marriage/nikah register entries."
+    },
+    "/users/{uid}/events/{eventId}": {
+      "schema": { "$ref": "FamilyEvent" },
+      "description": "Per-user family events log."
+    },
+    "/users/{uid}/chat/{messageId}": {
+      "schema": { "$ref": "ChatMessage" },
+      "description": "Per-user internal family chat messages."
+    },
+    "/users/{uid}/audit/{logId}": {
+      "schema": { "$ref": "AuditLog" },
+      "description": "Per-user audit history log."
+    },
+    "/users/{uid}/approvals/{requestId}": {
+      "schema": { "$ref": "ApprovalRequest" },
+      "description": "Per-user admin approval queue."
+    }
+  }
+}

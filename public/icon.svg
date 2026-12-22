@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#011A9C"/>
+  <rect x="28" y="28" width="456" height="456" rx="76" fill="none" stroke="#D9B44A" stroke-width="14"/>
+  <circle cx="256" cy="256" r="158" fill="#064E3B" stroke="#F0D98A" stroke-width="8"/>
+  <text x="256" y="242" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="112" fill="#F0D98A" letter-spacing="4">MFS</text>
+  <text x="256" y="330" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="88" fill="#FFFFFF" letter-spacing="6">98</text>
+</svg>
