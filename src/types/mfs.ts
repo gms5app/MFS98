@@ -1,6 +1,7 @@
 export type LanguageCode = 'en' | 'ur' | 'sd';
 
 export type ThemePresetId =
+  | 'logo'
   | 'emerald'
   | 'red'
   | 'dark'

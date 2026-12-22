@@ -127,7 +127,7 @@ export function SettingsView({
               }
               className={`min-h-[58px] rounded-2xl border p-2.5 text-start transition-all ${
                 settings.theme === preset.id
-                  ? 'border-[#D9B44A] ring-2 ring-[#D9B44A]/40'
+                  ? 'border-[var(--mfs-accent)] ring-2 ring-[var(--mfs-accent)]/40'
                   : 'border-[var(--mfs-border)]'
               }`}
             >
@@ -267,7 +267,7 @@ export function SettingsView({
               type="button"
               disabled={uploadingBuiltIn}
               onClick={handleUploadBuiltIn}
-              className="min-h-[44px] rounded-xl bg-gradient-to-r from-[#D9B44A] to-[#A8831F] px-4 text-sm font-bold text-[#064E3B] flex items-center gap-2 disabled:opacity-60"
+              className="min-h-[44px] rounded-xl bg-gradient-to-r from-[#D9B44A] to-[#A8831F] px-4 text-sm font-bold text-[#131D64] flex items-center gap-2 disabled:opacity-60"
             >
               <Upload className="h-4 w-4" />
               <span>
@@ -321,7 +321,7 @@ export function SettingsView({
       {/* 5. CEO / App Ownership Card */}
       <section className="rounded-3xl border border-[#D9B44A]/50 bg-[var(--mfs-surface)] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-[#F0D98A] to-[#A8831F] text-[#064E3B] flex items-center justify-center shrink-0">
+          <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-[#F0D98A] to-[#A8831F] text-[#131D64] flex items-center justify-center shrink-0">
             <Crown className="h-6 w-6" />
           </div>
           <div>
@@ -334,7 +334,7 @@ export function SettingsView({
           type="button"
           data-testid="open_admin_panel_btn"
           onClick={onOpenAdminPanel}
-          className="min-h-[46px] rounded-xl px-5 text-sm font-bold text-[#064E3B] shrink-0"
+          className="min-h-[46px] rounded-xl px-5 text-sm font-bold text-[#131D64] shrink-0"
           style={{ background: 'linear-gradient(135deg, #F0D98A, #D9B44A)' }}
         >
           {strings.openAdminPanel}

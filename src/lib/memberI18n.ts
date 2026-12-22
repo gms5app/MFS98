@@ -14,29 +14,54 @@ export interface TrilingualText {
 const MEMBER_TEXT_DICT: Record<string, TrilingualText> = {
   // ---------- Locations, Villages, Branches, Burial & Death Places ----------
   'Bachal Shah Miyani New Sukkur': {
-    en: 'Bachal Shah Miyani New Sukkur',
-    ur: 'بچل شاہ میانی نیو سکھر',
-    sd: 'بچل شاهه مياڻي نئون سکر',
+    en: 'Bachal Shah Miani Sukkur',
+    ur: 'بچل شاہ میانی سکھر',
+    sd: 'بچل شاهه مياڻي سکر',
+  },
+  'Bachal Shah Miani Sukkur': {
+    en: 'Bachal Shah Miani Sukkur',
+    ur: 'بچل شاہ میانی سکھر',
+    sd: 'بچل شاهه مياڻي سکر',
   },
   'بچل شاہ میانی سکھر': {
-    en: 'Bachal Shah Miyani Sukkur',
+    en: 'Bachal Shah Miani Sukkur',
     ur: 'بچل شاہ میانی سکھر',
     sd: 'بچل شاهه مياڻي سکر',
   },
   'بچل شاہ میانی': {
-    en: 'Bachal Shah Miyani',
-    ur: 'بچل شاہ میانی',
-    sd: 'بچل شاهه مياڻي',
+    en: 'Bachal Shah Miani Sukkur',
+    ur: 'بچل شاہ میانی سکھر',
+    sd: 'بچل شاهه مياڻي سکر',
+  },
+  'بس اسٹینڈ سکھر مہیسر محلہ': {
+    en: 'Bus Stand Sukkur Mahesar Mohalla',
+    ur: 'بس اسٹینڈ سکھر مہیسر محلہ',
+    sd: 'بس اسٽينڊ سکر مهيسر محلو',
+  },
+  'Bus Stand Sukkur Mahesar Mohalla': {
+    en: 'Bus Stand Sukkur Mahesar Mohalla',
+    ur: 'بس اسٹینڈ سکھر مہیسر محلہ',
+    sd: 'بس اسٽينڊ سکر مهيسر محلو',
   },
   'بس اسٹینڈ سکھر': {
-    en: 'Bus Stand Sukkur',
-    ur: 'بس اسٹینڈ سکھر',
-    sd: 'بس اسٽينڊ سکر',
+    en: 'Bus Stand Sukkur Mahesar Mohalla',
+    ur: 'بس اسٹینڈ سکھر مہیسر محلہ',
+    sd: 'بس اسٽينڊ سکر مهيسر محلو',
+  },
+  'گوٹھ علی نواز مھیسر': {
+    en: 'Goth Ali Nawaz Mahesar',
+    ur: 'گوٹھ علی نواز مھیسر',
+    sd: 'ڳوٺ علي نواز مهيسر',
+  },
+  'Goth Ali Nawaz Mahesar': {
+    en: 'Goth Ali Nawaz Mahesar',
+    ur: 'گوٹھ علی نواز مھیسر',
+    sd: 'ڳوٺ علي نواز مهيسر',
   },
   'علی نواز میسر': {
-    en: 'Ali Nawaz Mahesar',
-    ur: 'علی نواز میسر',
-    sd: 'علي نواز ميسر',
+    en: 'Goth Ali Nawaz Mahesar',
+    ur: 'گوٹھ علی نواز مھیسر',
+    sd: 'ڳوٺ علي نواز مهيسر',
   },
   'حاجی بلاول خان کوسو': {
     en: 'Haji Bilawal Khan Khoso',
@@ -513,9 +538,9 @@ export function translateCategoryLabel(categoryId: string, lang: LanguageCode): 
     no_date: { en: 'No Date', ur: 'تاریخ نہیں', sd: 'تاريخ ناهي' },
     hafiz: { en: 'Hafiz', ur: 'حافظ قرآن', sd: 'حافظ قرآن' },
     alim: { en: 'Alim', ur: 'عالم دین', sd: 'عالم دين' },
-    ali_nawaz: { en: 'Ali Nawaz', ur: 'علی نواز میسر', sd: 'علي نواز ميسر' },
-    bachal_shah: { en: 'Bachal Shah', ur: 'بچل شاہ میانی', sd: 'بچل شاهه مياڻي' },
-    bus_stand: { en: 'Bus Stand', ur: 'بس اسٹینڈ سکھر', sd: 'بس اسٽينڊ سکر' },
+    ali_nawaz: { en: 'Goth Ali Nawaz Mahesar', ur: 'گوٹھ علی نواز مھیسر', sd: 'ڳوٺ علي نواز مهيسر' },
+    bachal_shah: { en: 'Bachal Shah Miani Sukkur', ur: 'بچل شاہ میانی سکھر', sd: 'بچل شاهه مياڻي سکر' },
+    bus_stand: { en: 'Bus Stand Sukkur Mahesar Mohalla', ur: 'بس اسٹینڈ سکھر مہیسر محلہ', sd: 'بس اسٽينڊ سکر مهيسر محلو' },
   };
   return labels[categoryId]?.[lang] || categoryId.replace('_', ' ');
 }

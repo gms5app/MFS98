@@ -37,6 +37,8 @@ jobs:
 
       - name: Build web bundle (User Mode)
         shell: bash
+        env:
+          VITE_APP_PLATFORM: desktop
         run: |
           rm -rf dist desktop-stage/dist-user
           npm run build
@@ -48,6 +50,7 @@ jobs:
         shell: bash
         env:
           VITE_APP_MODE: admin
+          VITE_APP_PLATFORM: desktop
         run: |
           rm -rf dist desktop-stage/dist-admin
           npm run build

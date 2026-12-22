@@ -423,6 +423,11 @@ function LiveTranslatePanel() {
         }
       };
 
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setError('Microphone is not available in this view. Open the app in a full browser tab or installed APK to use live voice translation.');
+        stop();
+        return;
+      }
       const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = mic;
       const inCtx = new AudioContext({ sampleRate: 16000 });
@@ -446,7 +451,7 @@ function LiveTranslatePanel() {
       };
       setActive(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Microphone or translation bridge error.');
+      setError(err instanceof Error ? err.message : 'Microphone access was blocked or unavailable.');
       stop();
     }
   };

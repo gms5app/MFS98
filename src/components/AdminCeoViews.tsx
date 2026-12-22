@@ -44,9 +44,9 @@ const ALL_CARDS = [
   ['female', 'Female'],
   ['married', 'Married'],
   ['single', 'Single'],
-  ['ali_nawaz', 'Ali Nawaz'],
-  ['bachal_shah', 'Bachal Shah'],
-  ['bus_stand', 'Bus Stand'],
+  ['ali_nawaz', 'Goth Ali Nawaz Mahesar'],
+  ['bachal_shah', 'Bachal Shah Miani Sukkur'],
+  ['bus_stand', 'Bus Stand Sukkur Mahesar Mohalla'],
   ['hafiz', 'Hafiz'],
   ['alim', 'Alim'],
   ['red_line', 'Red Line'],
@@ -109,7 +109,7 @@ export function CeoLoginView({
         )}
 
         <div className="flex items-center gap-3.5">
-          <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-[#F0D98A] to-[#A8831F] text-[#064E3B] flex items-center justify-center">
+          <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-[#F0D98A] to-[#A8831F] text-[#131D64] flex items-center justify-center">
             <Crown className="h-6 w-6" />
           </div>
           <div>
@@ -302,9 +302,9 @@ export function AdminPanelView({
 
   return (
     <div className="space-y-6 pb-12 max-w-5xl">
-      <div className="rounded-3xl p-6 text-white flex flex-wrap items-center justify-between gap-4 mfs-geometric-pattern" style={{ background: 'linear-gradient(135deg, #064E3B, #087A50)' }}>
+      <div className="rounded-3xl p-6 text-white flex flex-wrap items-center justify-between gap-4 mfs-geometric-pattern" style={{ background: 'linear-gradient(135deg, var(--mfs-secondary), var(--mfs-primary))' }}>
         <div className="flex items-center gap-4">
-          <div className="h-12 w-12 rounded-2xl bg-[#D9B44A] text-[#064E3B] flex items-center justify-center">
+          <div className="h-12 w-12 rounded-2xl bg-[#D9B44A] text-[#131D64] flex items-center justify-center">
             <Crown className="h-6 w-6" />
           </div>
           <div>
@@ -317,7 +317,7 @@ export function AdminPanelView({
             <KeyRound className="h-4 w-4" />
             <span>Change Password</span>
           </button>
-          <button type="button" onClick={onLock} className="min-h-[42px] rounded-xl bg-[#D9B44A] px-4 text-xs font-bold text-[#064E3B] flex items-center gap-1.5">
+          <button type="button" onClick={onLock} className="min-h-[42px] rounded-xl bg-[#D9B44A] px-4 text-xs font-bold text-[#131D64] flex items-center gap-1.5">
             <Lock className="h-4 w-4" />
             <span>Lock Panel</span>
           </button>

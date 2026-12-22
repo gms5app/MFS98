@@ -6,15 +6,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
-  Menu,
-  Bell,
-  Settings as SettingsIcon,
-  Sun,
-  Moon,
   Home,
   Users,
   Plus,
   LayoutGrid,
+  Settings as SettingsNavIcon,
   Wrench,
   MessageSquare,
   User as UserIcon,
@@ -65,6 +61,14 @@ import { SettingsView } from './components/SettingsView';
 import { AdminPanelView, CeoLoginView } from './components/AdminCeoViews';
 import { InstallAndroidBanner, OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import {
+  AndroidBottomNav,
+  AndroidTopAppBar,
+  DesktopSidebar,
+  DesktopTopBar,
+  type ShellNavItem,
+} from './components/AppShells';
+import { usePlatformShell } from './lib/platform';
+import {
   hideNativeSplash,
   registerAndroidBackButton,
   subscribeNativeNetwork,
@@ -72,11 +76,12 @@ import {
 } from './lib/capacitorBridge';
 
 const SETTINGS_KEY = 'mfs98_settings_v1';
+const LOGO_THEME_MIGRATED_KEY = 'mfs91_logo_theme_v1';
 
 const DEFAULT_SETTINGS: AppSettings = {
-  theme: 'emerald',
-  headerStartHex: '#087A50',
-  headerEndHex: '#064E3B',
+  theme: 'logo',
+  headerStartHex: '#0D61E8',
+  headerEndHex: '#131D64',
   headerGlow: true,
   card3dMotion: true,
   fontId: 'plus_jakarta_sans',
@@ -94,8 +99,21 @@ const DEFAULT_SETTINGS: AppSettings = {
 function loadSettings(): AppSettings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    if (!raw) {
+      localStorage.setItem(LOGO_THEME_MIGRATED_KEY, '1');
+      return DEFAULT_SETTINGS;
+    }
+    const parsed = { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } as AppSettings;
+    if (!localStorage.getItem(LOGO_THEME_MIGRATED_KEY)) {
+      localStorage.setItem(LOGO_THEME_MIGRATED_KEY, '1');
+      return {
+        ...parsed,
+        theme: 'logo',
+        headerStartHex: '#0D61E8',
+        headerEndHex: '#131D64',
+      };
+    }
+    return parsed;
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -145,6 +163,8 @@ function Mfs98App() {
     birthMonth: '',
   });
 
+  const platform = usePlatformShell();
+  const isDesktopShell = platform === 'desktop';
   const strings = getStrings(settings.language);
   const theme = getThemePreset(settings.theme);
 
@@ -292,7 +312,7 @@ function Mfs98App() {
     setSettings((prev) => ({ ...prev, ...patch }));
 
   const toggleLightDark = () => {
-    const nextTheme = theme.isDark ? 'emerald' : 'dark';
+    const nextTheme = theme.isDark ? 'logo' : 'dark';
     const nextPreset = getThemePreset(nextTheme);
     updateSettings({
       theme: nextTheme,
@@ -489,12 +509,12 @@ function Mfs98App() {
     );
   }
 
-  const navItems: Array<{ id: RouteId; label: string; icon: React.ComponentType<{ className?: string }>; testId: string; isAdd?: boolean }> = [
+  const navItems: ShellNavItem[] = [
     { id: 'home', label: strings.navHome, icon: Home, testId: 'nav_home' },
     { id: 'members', label: strings.navMembers, icon: Users, testId: 'nav_members' },
     { id: 'add', label: strings.navAdd, icon: Plus, testId: 'nav_add', isAdd: true },
     { id: 'records', label: strings.navRecords, icon: LayoutGrid, testId: 'nav_cards' },
-    { id: 'settings', label: strings.navSettings, icon: SettingsIcon, testId: 'nav_settings' },
+    { id: 'settings', label: strings.navSettings, icon: SettingsNavIcon, testId: 'nav_settings' },
   ];
 
   const handleNavClick = (id: RouteId) => {
@@ -502,182 +522,117 @@ function Mfs98App() {
     setRoute(id);
   };
 
+  const handleShellAuthAction = async () => {
+    if (user) {
+      await signOutUser();
+    } else {
+      setOfflineMode(false);
+    }
+  };
+
+  const handleDesktopSearchSubmit = () => {
+    setRoute('members');
+  };
+
   return (
-    <div dir={strings.dir} className="min-h-screen bg-[var(--mfs-bg)] text-[var(--mfs-text)] flex flex-col">
-      {/* Curved Emerald & Gold Top Header */}
-      <header
-        className={`no-print sticky top-0 z-30 relative overflow-hidden rounded-b-[28px] px-4 sm:px-6 py-3 text-white shadow-md ${
-          settings.headerGlow ? 'mfs-header-glow' : ''
-        }`}
-        style={{
-          background: `linear-gradient(135deg, var(--mfs-header-start), var(--mfs-header-end))`,
-        }}
-      >
-        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              aria-label="Open navigation menu"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 transition-colors"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <MfsLogo size={40} />
-            <div className="min-w-0">
-              <div className="truncate text-base font-extrabold tracking-tight leading-tight">
-                {strings.appName}
-              </div>
-              <div className="truncate text-[11px] font-medium text-[#F0D98A]">
-                {isOnline ? strings.cloudSynced : strings.localMode}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <PWAInstallButton strings={strings} variant="header" />
-
-            <select
-              aria-label="Language selector"
-              value={settings.language}
-              onChange={(e) => updateSettings({ language: e.target.value as LanguageCode })}
-              className="min-h-[40px] rounded-xl bg-white/15 px-2.5 text-xs font-bold uppercase text-white outline-none hover:bg-white/25 cursor-pointer"
-            >
-              <option value="en" className="text-slate-900">EN</option>
-              <option value="ur" className="text-slate-900">UR</option>
-              <option value="sd" className="text-slate-900">SD</option>
-            </select>
-
-            <button
-              type="button"
-              onClick={() => setNotifOpen((v) => !v)}
-              aria-label="Today's birthdays notifications"
-              className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 hover:bg-white/20"
-            >
-              <Bell className="h-4 w-4" />
-              {todaysBirthdays.length > 0 && (
-                <span className="absolute top-2 end-2 h-2 w-2 rounded-full bg-[#F0D98A]" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleLightDark}
-              aria-label="Toggle Light/Dark theme"
-              className="hidden md:flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 hover:bg-white/20"
-            >
-              {theme.isDark ? <Sun className="h-4 w-4 text-[#F0D98A]" /> : <Moon className="h-4 w-4" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setRoute('settings')}
-              aria-label="Settings"
-              className="hidden sm:flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 hover:bg-white/20"
-            >
-              <SettingsIcon className="h-4 w-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (!user) {
-                  setOfflineMode(false);
-                } else {
-                  setRoute('profile');
-                }
-              }}
-              aria-label={user ? 'Profile' : 'Sign In'}
-              className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-[#F0D98A]/70 bg-white/15 text-xs font-extrabold"
-            >
-              {user?.photoURL ? (
-                <img src={user.photoURL} alt={user.displayName || 'User'} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
-              ) : (
-                (user?.displayName || 'M').slice(0, 1).toUpperCase()
-              )}
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Birthdays Popover */}
-      {notifOpen && (
-        <div className="fixed top-20 end-4 z-40 w-72 rounded-2xl border border-[#D9B44A]/50 bg-[var(--mfs-surface)] p-4 shadow-xl">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-[var(--mfs-text)]">{strings.todaysBirthdays}</span>
-            <button type="button" onClick={() => setNotifOpen(false)} className="p-1"><X className="h-4 w-4" /></button>
-          </div>
-          {todaysBirthdays.length === 0 ? (
-            <p className="text-xs text-[var(--mfs-text-muted)]">No birthdays today.</p>
-          ) : (
-            <div className="space-y-1.5">
-              {todaysBirthdays.map((b) => (
-                <button
-                  key={b.member.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedMember(b.member);
-                    setRoute('member_detail');
-                    setNotifOpen(false);
-                  }}
-                  className="w-full rounded-lg bg-[var(--mfs-surface-muted)] p-2 text-start text-xs font-semibold hover:underline"
-                >
-                  {translateMemberText(b.member.name, settings.language)}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+    <div
+      dir={strings.dir}
+      data-platform={platform}
+      className={`min-h-screen bg-[var(--mfs-bg)] text-[var(--mfs-text)] ${isDesktopShell ? 'flex flex-row' : 'flex flex-col'}`}
+    >
+      {/* Desktop PC / Web Browser Left Sidebar */}
+      {isDesktopShell && (
+        <DesktopSidebar
+          strings={strings}
+          language={settings.language}
+          route={route}
+          memberCount={displayMembers.length}
+          isAdminBuild={isAdminBuild}
+          user={user}
+          profile={profile}
+          onNavigate={handleNavClick}
+          onOpenAdmin={openAdmin}
+          onAuthAction={handleShellAuthAction}
+        />
       )}
 
-      {/* Body Layout with Side NavigationRail (>= md) */}
-      <div className="flex flex-1 mx-auto w-full max-w-[1400px]">
-        <aside className="no-print hidden md:flex w-[96px] lg:w-[210px] shrink-0 flex-col gap-1.5 border-e border-[var(--mfs-border)] bg-[var(--mfs-surface)]/70 p-3 pt-6">
-          {navItems.map((item) => {
-            const active = route === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                data-testid={item.testId}
-                onClick={() => handleNavClick(item.id)}
-                className={`min-h-[48px] rounded-2xl px-3 flex items-center justify-center lg:justify-start gap-3 text-sm font-bold transition-all mfs-press ${
-                  item.isAdd
-                    ? 'text-[#064E3B] shadow-sm'
-                    : active
-                    ? 'bg-[var(--mfs-primary)] text-white'
-                    : 'text-[var(--mfs-text-muted)] hover:bg-[var(--mfs-surface-muted)] hover:text-[var(--mfs-text)]'
-                }`}
-                style={item.isAdd ? { background: 'linear-gradient(135deg, #F0D98A, #D9B44A)' } : undefined}
-              >
-                <item.icon className="h-5 w-5 shrink-0" />
-                <span className="hidden lg:inline truncate">{item.label}</span>
-              </button>
-            );
-          })}
+      {/* Content Column (Full-width on Desktop; Full mobile column on Android) */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {isDesktopShell ? (
+          <DesktopTopBar
+            strings={strings}
+            language={settings.language}
+            route={route}
+            isOnline={isOnline}
+            isDark={theme.isDark}
+            searchValue={filter.search}
+            todaysBirthdayCount={todaysBirthdays.length}
+            onChangeSearch={(value) => setFilter((prev) => ({ ...prev, search: value }))}
+            onSubmitSearch={handleDesktopSearchSubmit}
+            onChangeLanguage={(lang) => updateSettings({ language: lang })}
+            onToggleNotifications={() => setNotifOpen((v) => !v)}
+            onToggleTheme={toggleLightDark}
+            onOpenSettings={() => setRoute('settings')}
+          />
+        ) : (
+          <AndroidTopAppBar
+            strings={strings}
+            language={settings.language}
+            isOnline={isOnline}
+            headerGlow={settings.headerGlow}
+            user={user}
+            todaysBirthdayCount={todaysBirthdays.length}
+            onOpenDrawer={() => setDrawerOpen(true)}
+            onChangeLanguage={(lang) => updateSettings({ language: lang })}
+            onToggleNotifications={() => setNotifOpen((v) => !v)}
+            onAvatarClick={() => {
+              if (!user) {
+                setOfflineMode(false);
+              } else {
+                setRoute('profile');
+              }
+            }}
+          />
+        )}
 
-          <div className="my-3 h-px bg-[var(--mfs-border)]" />
-
-          <button type="button" onClick={() => setRoute('tools')} className={`min-h-[44px] rounded-xl px-3 flex items-center justify-center lg:justify-start gap-3 text-xs font-bold ${route === 'tools' ? 'bg-[var(--mfs-primary)]/15 text-[var(--mfs-primary)]' : 'text-[var(--mfs-text-muted)] hover:bg-[var(--mfs-surface-muted)]'}`}>
-            <Wrench className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline truncate">{strings.drawerTools}</span>
-          </button>
-          <button type="button" onClick={() => setRoute('chat')} className={`min-h-[44px] rounded-xl px-3 flex items-center justify-center lg:justify-start gap-3 text-xs font-bold ${route === 'chat' ? 'bg-[var(--mfs-primary)]/15 text-[var(--mfs-primary)]' : 'text-[var(--mfs-text-muted)] hover:bg-[var(--mfs-surface-muted)]'}`}>
-            <MessageSquare className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline truncate">{strings.drawerChat}</span>
-          </button>
-          <button type="button" onClick={() => setRoute('ai_studio')} className={`min-h-[44px] rounded-xl px-3 flex items-center justify-center lg:justify-start gap-3 text-xs font-bold ${route === 'ai_studio' ? 'bg-[var(--mfs-primary)]/15 text-[var(--mfs-primary)]' : 'text-[var(--mfs-text-muted)] hover:bg-[var(--mfs-surface-muted)]'}`}>
-            <Sparkles className="h-4 w-4 shrink-0" />
-            <span className="hidden lg:inline truncate">{strings.drawerAiStudio}</span>
-          </button>
-          <button type="button" onClick={openAdmin} className={`min-h-[44px] rounded-xl px-3 flex items-center justify-center lg:justify-start gap-3 text-xs font-bold ${route === 'admin_panel' ? 'bg-amber-100 text-amber-900' : 'text-[var(--mfs-text-muted)] hover:bg-[var(--mfs-surface-muted)]'}`}>
-            <Crown className="h-4 w-4 shrink-0 text-[#A8831F]" />
-            <span className="hidden lg:inline truncate">{strings.drawerAdmin}</span>
-          </button>
-        </aside>
+        {/* Birthdays Popover */}
+        {notifOpen && (
+          <div className={`fixed ${isDesktopShell ? 'top-[72px] end-6' : 'top-16 end-3'} z-40 w-72 rounded-2xl border border-[var(--mfs-border)] bg-[var(--mfs-surface)] p-4 shadow-xl`}>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-bold text-[var(--mfs-text)]">{strings.todaysBirthdays}</span>
+              <button type="button" onClick={() => setNotifOpen(false)} className="p-1"><X className="h-4 w-4" /></button>
+            </div>
+            {todaysBirthdays.length === 0 ? (
+              <p className="text-xs text-[var(--mfs-text-muted)]">No birthdays today.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {todaysBirthdays.map((b) => (
+                  <button
+                    key={b.member.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedMember(b.member);
+                      setRoute('member_detail');
+                      setNotifOpen(false);
+                    }}
+                    className="w-full rounded-lg bg-[var(--mfs-surface-muted)] p-2 text-start text-xs font-semibold hover:underline"
+                  >
+                    {translateMemberText(b.member.name, settings.language)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Main Viewport */}
-        <main className="flex-1 min-w-0 p-4 sm:p-6 pb-28 md:pb-8">
+        <main
+          className={`flex-1 min-w-0 w-full ${
+            isDesktopShell
+              ? 'mx-auto max-w-[1520px] px-6 lg:px-8 py-6'
+              : 'px-3.5 sm:px-5 py-4 pb-28'
+          }`}
+        >
           <InstallAndroidBanner strings={strings} />
 
           {!user && offlineMode && (
@@ -692,7 +647,7 @@ function Mfs98App() {
               <button
                 type="button"
                 onClick={() => setOfflineMode(false)}
-                className="min-h-[38px] rounded-xl bg-[#064E3B] px-3.5 text-xs font-bold text-white"
+                className="min-h-[38px] rounded-xl bg-[var(--mfs-primary)] px-3.5 text-xs font-bold text-white"
               >
                 {settings.language === 'ur' ? 'سائن ان کریں' : settings.language === 'sd' ? 'سائن ان ڪريو' : 'Sign In'}
               </button>
@@ -713,7 +668,7 @@ function Mfs98App() {
                 type="button"
                 disabled={uploadingBuiltIn}
                 onClick={handleUploadBuiltInBackup}
-                className="min-h-[38px] rounded-xl bg-[#064E3B] px-4 text-xs font-bold text-white disabled:opacity-60"
+                className="min-h-[38px] rounded-xl bg-[var(--mfs-primary)] px-4 text-xs font-bold text-white disabled:opacity-60"
               >
                 {uploadingBuiltIn
                   ? settings.language === 'ur' ? 'اپ لوڈ ہو رہا ہے...' : settings.language === 'sd' ? 'اپ لوڊ ٿي رهيو آهي...' : 'Uploading...'
@@ -904,51 +859,13 @@ function Mfs98App() {
         </main>
       </div>
 
-      {/* Bottom Navigation Bar — Fixed LTR Order in ALL Languages */}
-      <nav
-        dir="ltr"
-        className="no-print md:hidden fixed bottom-0 inset-x-0 z-30 rounded-t-[28px] border-t border-[var(--mfs-border)] bg-[var(--mfs-surface)]/95 backdrop-blur-md px-2 py-2 shadow-2xl"
-      >
-        <div className="grid grid-cols-5 items-center gap-1">
-          {navItems.map((item) => {
-            const active = route === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                data-testid={item.testId}
-                onClick={() => handleNavClick(item.id)}
-                className="flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-2xl transition-all mfs-press"
-              >
-                {item.isAdd ? (
-                  <div
-                    className="flex h-11 w-11 items-center justify-center rounded-2xl text-[#064E3B] shadow-md"
-                    style={{ background: 'linear-gradient(135deg, #F0D98A, #D9B44A)' }}
-                  >
-                    <item.icon className="h-5 w-5" />
-                  </div>
-                ) : (
-                  <>
-                    <div
-                      className={`flex h-8 w-12 items-center justify-center rounded-xl transition-colors ${
-                        active ? 'bg-[var(--mfs-primary)] text-white' : 'text-[var(--mfs-text-muted)]'
-                      }`}
-                    >
-                      <item.icon className="h-5 w-5" />
-                    </div>
-                    <span className={`text-[10px] font-bold truncate max-w-[66px] ${active ? 'text-[var(--mfs-primary)]' : 'text-[var(--mfs-text-muted)]'}`}>
-                      {item.label}
-                    </span>
-                  </>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      {/* Native Android Material 3 Bottom Navigation Bar */}
+      {!isDesktopShell && (
+        <AndroidBottomNav navItems={navItems} route={route} onSelect={handleNavClick} />
+      )}
 
-      {/* Navigation Drawer */}
-      {drawerOpen && (
+      {/* Android Navigation Drawer Sheet */}
+      {!isDesktopShell && drawerOpen && (
         <div className="no-print fixed inset-0 z-50 flex">
           <div className="fixed inset-0 bg-black/45 backdrop-blur-xs" onClick={() => setDrawerOpen(false)} />
           <div className="relative z-10 flex h-full w-80 max-w-[85vw] flex-col bg-[var(--mfs-surface)] shadow-2xl">

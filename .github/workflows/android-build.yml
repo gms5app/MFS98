@@ -46,6 +46,8 @@ jobs:
           fi
 
       - name: Build web application (User Mode)
+        env:
+          VITE_APP_PLATFORM: android
         run: |
           npm run build
           test -s dist/index.html
@@ -186,6 +188,7 @@ jobs:
       - name: Build web application (Admin Mode)
         env:
           VITE_APP_MODE: admin
+          VITE_APP_PLATFORM: android
         run: |
           npm run build
           test -s dist/index.html

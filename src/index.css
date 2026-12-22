@@ -2,19 +2,19 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --mfs-primary: #087A50;
-  --mfs-secondary: #064E3B;
-  --mfs-accent: #D9B44A;
-  --mfs-accent-light: #F0D98A;
-  --mfs-accent-deep: #A8831F;
-  --mfs-bg: #F8FAF9;
+  --mfs-primary: #0D61E8;
+  --mfs-secondary: #131D64;
+  --mfs-accent: #3A9DF3;
+  --mfs-accent-light: #A3BBE8;
+  --mfs-accent-deep: #2246AF;
+  --mfs-bg: #F2F6FC;
   --mfs-surface: #FFFFFF;
-  --mfs-surface-muted: #F1F5F3;
-  --mfs-text: #202B27;
-  --mfs-text-muted: #64706A;
-  --mfs-border: rgba(8, 122, 80, 0.12);
-  --mfs-header-start: #087A50;
-  --mfs-header-end: #064E3B;
+  --mfs-surface-muted: #EBF2FB;
+  --mfs-text: #101B42;
+  --mfs-text-muted: #4C5F88;
+  --mfs-border: rgba(13, 97, 232, 0.14);
+  --mfs-header-start: #0D61E8;
+  --mfs-header-end: #131D64;
   --mfs-font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --mfs-base-font-size: 15px;
 }

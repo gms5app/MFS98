@@ -108,7 +108,7 @@ export function MemberDetailView({
             <button
               type="button"
               onClick={onOpenAdminPanel}
-              className="min-h-[44px] rounded-xl border border-[#D9B44A]/70 bg-[#FFF8E6] px-4 text-sm font-bold text-[#064E3B] flex items-center gap-2"
+              className="min-h-[44px] rounded-xl border border-[#D9B44A]/70 bg-[#FFF8E6] px-4 text-sm font-bold text-[#131D64] flex items-center gap-2"
             >
               <ShieldCheck className="h-4 w-4 text-[#A8831F]" />
               <span className="hidden sm:inline">

@@ -19,6 +19,22 @@ export interface ThemePreset {
 
 export const THEME_PRESETS: ThemePreset[] = [
   {
+    id: 'logo',
+    name: 'MFS91 Logo',
+    isDark: false,
+    primary: '#0D61E8',
+    secondary: '#131D64',
+    accent: '#3A9DF3',
+    accentLight: '#A3BBE8',
+    accentDeep: '#2246AF',
+    bg: '#F2F6FC',
+    surface: '#FFFFFF',
+    surfaceMuted: '#EBF2FB',
+    text: '#101B42',
+    textMuted: '#4C5F88',
+    border: 'rgba(13, 97, 232, 0.14)',
+  },
+  {
     id: 'emerald',
     name: 'Emerald',
     isDark: false,

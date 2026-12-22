@@ -13,17 +13,31 @@ function isAlim(occ: string): boolean {
 
 function isAliNawaz(branchOrCity: string): boolean {
   const low = branchOrCity.toLowerCase();
-  return low.includes('ali nawaz') || branchOrCity.includes('علی نواز') || branchOrCity.includes('علي نواز');
+  return (
+    low.includes('ali nawaz') ||
+    branchOrCity.includes('علی نواز') ||
+    branchOrCity.includes('علي نواز')
+  );
 }
 
 function isBachalShah(branchOrCity: string): boolean {
   const low = branchOrCity.toLowerCase();
-  return low.includes('bachal shah') || branchOrCity.includes('بچل شاہ') || branchOrCity.includes('بچل شاهه');
+  return (
+    low.includes('bachal shah') ||
+    branchOrCity.includes('بچل شاہ') ||
+    branchOrCity.includes('بچل شاهه')
+  );
 }
 
 function isBusStand(branchOrCity: string): boolean {
   const low = branchOrCity.toLowerCase();
-  return low.includes('bus stand') || branchOrCity.includes('بس اسٹینڈ') || branchOrCity.includes('بس اسٽينڊ');
+  return (
+    low.includes('bus stand') ||
+    branchOrCity.includes('بس اسٹینڈ') ||
+    branchOrCity.includes('بس اسٽينڊ') ||
+    branchOrCity.includes('مہیسر محلہ') ||
+    branchOrCity.includes('مهيسر محلو')
+  );
 }
 
 export function computeMemberAge(member: FamilyMember): number | null {

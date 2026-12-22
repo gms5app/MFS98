@@ -87,7 +87,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "17b5de120ca385c62e8168452bb9889c"
   }, {
     "url": "index.html",
-    "revision": "d355bda87b0becc802395c33f5d73104"
+    "revision": "7f793fded5147c2198e4ceb0760bd06d"
   }, {
     "url": "icon.svg",
     "revision": "64c82f35ff1117308d955043a613b8a1"
@@ -104,22 +104,22 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/workbox-window.prod.es5-Bd17z0YL.js",
     "revision": null
   }, {
-    "url": "assets/web-ekuEtqGW.js",
+    "url": "assets/web-gExPXOj3.js",
     "revision": null
   }, {
-    "url": "assets/web-Dhx_6YMR.js",
+    "url": "assets/web-D9qmCJTl.js",
     "revision": null
   }, {
-    "url": "assets/web-C3gkkZRt.js",
+    "url": "assets/web-CQmR9IXX.js",
     "revision": null
   }, {
-    "url": "assets/web-C3Kj0zR5.js",
+    "url": "assets/web-C8kuZXDm.js",
     "revision": null
   }, {
-    "url": "assets/index-BRzSZl62.css",
+    "url": "assets/index-D4iW4GCn.css",
     "revision": null
   }, {
-    "url": "assets/index-BMGFCA5N.js",
+    "url": "assets/index-BpCsGoZF.js",
     "revision": null
   }, {
     "url": "assets/aistudio/image_f62f415a.png",
@@ -150,7 +150,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "4213a221f0e403e218c3325bc3ba6ba1"
   }, {
     "url": "manifest.webmanifest",
-    "revision": "89c5260281b0d0d980201e1ee4b206d2"
+    "revision": "5e31862b57dee7ca48d3ecb797428421"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html"), {

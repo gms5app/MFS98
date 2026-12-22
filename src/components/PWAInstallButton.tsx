@@ -146,7 +146,7 @@ export function PWAInstallButton({
           onClick={handleClick}
           aria-label={strings.installToPhone}
           title={strings.installToPhone}
-          className="flex h-10 items-center gap-1.5 rounded-xl bg-[#D9B44A] px-2.5 sm:px-3 text-xs font-extrabold text-[#064E3B] shadow-sm hover:bg-[#F0D98A] transition-colors shrink-0"
+          className="flex h-10 items-center gap-1.5 rounded-xl bg-[#D9B44A] px-2.5 sm:px-3 text-xs font-extrabold text-[#131D64] shadow-sm hover:bg-[#F0D98A] transition-colors shrink-0"
         >
           <Smartphone className="h-4 w-4 shrink-0" />
           <span className="hidden sm:inline truncate max-w-[140px]">{strings.installBtnLabel}</span>
@@ -158,7 +158,7 @@ export function PWAInstallButton({
           type="button"
           data-testid="install_phone_drawer_btn"
           onClick={handleClick}
-          className="min-h-[48px] w-full rounded-2xl px-4 text-start text-sm font-bold text-[#064E3B] dark:text-[#F0D98A] bg-[#D9B44A]/20 hover:bg-[#D9B44A]/35 flex items-center gap-3 transition-colors"
+          className="min-h-[48px] w-full rounded-2xl px-4 text-start text-sm font-bold text-[var(--mfs-secondary)] dark:text-[#A3BBE8] bg-[#D9B44A]/20 hover:bg-[#D9B44A]/35 flex items-center gap-3 transition-colors"
         >
           <Smartphone className="h-5 w-5 text-[#A8831F] dark:text-[#F0D98A] shrink-0" />
           <span className="truncate">{strings.installToPhone}</span>
@@ -275,7 +275,7 @@ export function InstallAndroidBanner({ strings }: { strings: MfsStrings }) {
             type="button"
             data-testid="install_android_banner_btn"
             onClick={handleInstall}
-            className="min-h-[40px] rounded-xl px-4 text-xs font-extrabold text-[#064E3B] shadow-xs flex items-center gap-1.5"
+            className="min-h-[40px] rounded-xl px-4 text-xs font-extrabold text-[#131D64] shadow-xs flex items-center gap-1.5"
             style={{ background: 'linear-gradient(135deg, #F0D98A, #D9B44A)' }}
           >
             <Download className="h-3.5 w-3.5" />

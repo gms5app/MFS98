@@ -42,13 +42,13 @@ export function FamilyCardsView({
   const cards = [
     { id: 'live', label: strings.live, value: stats.live, icon: HeartPulse, accent: '#16A34A', badge: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' },
     { id: 'death', label: strings.death, value: stats.death, icon: Sparkles, accent: '#DC4C4C', badge: 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300' },
-    { id: 'male', label: strings.male, value: stats.male, icon: UserCheck, accent: '#087A50', badge: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' },
+    { id: 'male', label: strings.male, value: stats.male, icon: UserCheck, accent: 'var(--mfs-primary)', badge: 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300' },
     { id: 'female', label: strings.female, value: stats.female, icon: UserRound, accent: '#0F766E', badge: 'bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300' },
     { id: 'married', label: strings.married, value: stats.married, icon: Heart, accent: '#D9B44A', badge: 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300' },
-    { id: 'single', label: strings.single, value: stats.single, icon: Users, accent: '#087A50', badge: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200' },
-    { id: 'ali_nawaz', label: strings.aliNawaz, value: stats.aliNawaz, icon: GitBranch, accent: '#087A50', badge: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' },
-    { id: 'bachal_shah', label: strings.bachalShah, value: stats.bachalShah, icon: Crown, accent: '#087A50', badge: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' },
-    { id: 'bus_stand', label: strings.busStand, value: stats.busStand, icon: MapPin, accent: '#087A50', badge: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' },
+    { id: 'single', label: strings.single, value: stats.single, icon: Users, accent: 'var(--mfs-primary)', badge: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200' },
+    { id: 'ali_nawaz', label: strings.aliNawaz, value: stats.aliNawaz, icon: GitBranch, accent: 'var(--mfs-primary)', badge: 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300' },
+    { id: 'bachal_shah', label: strings.bachalShah, value: stats.bachalShah, icon: Crown, accent: 'var(--mfs-primary)', badge: 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300' },
+    { id: 'bus_stand', label: strings.busStand, value: stats.busStand, icon: MapPin, accent: 'var(--mfs-primary)', badge: 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300' },
     { id: 'hafiz', label: strings.hafiz, value: stats.hafiz, icon: BookOpen, accent: '#D9B44A', badge: 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300' },
     { id: 'alim', label: strings.alim, value: stats.alim, icon: GraduationCap, accent: '#D9B44A', badge: 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300' },
     { id: 'red_line', label: strings.redLine, value: stats.redLine, icon: AlertTriangle, accent: '#DC4C4C', badge: 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300' },
@@ -140,7 +140,7 @@ export function FamilyCardsView({
                         className="h-full rounded-full transition-all duration-500"
                         style={{
                           width: `${Math.max(b.count > 0 ? 4 : 0, b.percent)}%`,
-                          background: 'linear-gradient(90deg, #087A50, #D9B44A)',
+                          background: 'linear-gradient(90deg, var(--mfs-primary), var(--mfs-accent))',
                         }}
                       />
                     </div>

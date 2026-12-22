@@ -118,7 +118,7 @@ export function HomeDashboard({
           <button
             type="button"
             onClick={onAddNew}
-            className="min-h-[44px] rounded-xl px-4 text-sm font-bold text-[#064E3B] shadow-sm flex items-center gap-2 mfs-press"
+            className="min-h-[44px] rounded-xl px-4 text-sm font-bold text-[#131D64] shadow-sm flex items-center gap-2 mfs-press"
             style={{ background: 'linear-gradient(135deg, #F0D98A, #D9B44A)' }}
           >
             <Plus className="h-4 w-4" />
@@ -134,7 +134,7 @@ export function HomeDashboard({
             motionEnabled ? 'mfs-card-appear' : ''
           }`}
         >
-          <div className="absolute inset-x-0 top-0 h-1.5" style={{ background: 'linear-gradient(90deg, #087A50, #D9B44A, #F0D98A)' }} />
+          <div className="absolute inset-x-0 top-0 h-1.5" style={{ background: 'linear-gradient(90deg, var(--mfs-secondary), var(--mfs-primary), var(--mfs-accent))' }} />
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="text-xs font-semibold text-[var(--mfs-text-muted)]">{strings.totalMembers}</p>
@@ -262,7 +262,7 @@ export function HomeDashboard({
                     className="h-full rounded-full transition-all duration-500"
                     style={{
                       width: `${Math.max(b.count > 0 ? 4 : 0, b.percent)}%`,
-                      background: 'linear-gradient(90deg, #087A50, #D9B44A)',
+                      background: 'linear-gradient(90deg, var(--mfs-primary), var(--mfs-accent))',
                     }}
                   />
                 </div>

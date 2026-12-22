@@ -6,7 +6,7 @@ import { resizeImageToThumb } from './MfsPrimitives';
 
 const OCCUPATIONS = ['General Member', 'Hafiz Quran', 'Religious Scholar', 'Government Employee'];
 const BLOOD_GROUPS = ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
-const BRANCH_PRESETS = ['Ali Nawaz', 'Bachal Shah', 'Bus Stand'];
+const BRANCH_PRESETS = ['Goth Ali Nawaz Mahesar', 'Bachal Shah Miani Sukkur', 'Bus Stand Sukkur Mahesar Mohalla'];
 
 export function MemberFormView({
   strings,

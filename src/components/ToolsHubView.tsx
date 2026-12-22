@@ -166,7 +166,7 @@ export function ToolsHubView({
     { id: 'card_editor', label: 'Member Card Editor', count: members.length, icon: IdCard, grad: 'from-blue-600 to-indigo-700' },
     { id: 'ledger', label: 'Ledger', count: ledger.length, icon: Wallet, grad: 'from-emerald-600 to-green-800' },
     { id: 'notes', label: 'Notes', count: notes.length, icon: StickyNote, grad: 'from-yellow-500 to-amber-600' },
-    { id: 'tree', label: 'Family Tree', count: members.length, icon: Network, grad: 'from-emerald-700 to-[#064E3B]' },
+    { id: 'tree', label: 'Family Tree', count: members.length, icon: Network, grad: 'from-[#0D61E8] to-[#131D64]' },
     { id: 'relationship', label: 'Relationship Finder', count: members.length, icon: GitCompareArrows, grad: 'from-purple-600 to-indigo-700' },
     { id: 'branches', label: 'Branches', count: branchGroups.length, icon: GitBranch, grad: 'from-cyan-600 to-teal-700' },
     { id: 'marriages', label: 'Marriages', count: marriages.length, icon: Heart, grad: 'from-rose-500 to-pink-700' },
@@ -526,7 +526,7 @@ function MemberCardEditor({ language, members }: { language: LanguageCode; membe
 
       {member && (
         <div className="rounded-3xl overflow-hidden border-2 border-[#D9B44A] bg-white shadow-lg max-w-md mx-auto w-full text-[#202B27]">
-          <div className="px-5 py-4 flex items-center gap-3 text-white" style={{ background: 'linear-gradient(135deg, #087A50, #064E3B)' }}>
+          <div className="px-5 py-4 flex items-center gap-3 text-white" style={{ background: 'linear-gradient(135deg, var(--mfs-primary), var(--mfs-secondary))' }}>
             <MfsLogo size={42} />
             <div>
               <div className="text-sm font-extrabold tracking-tight">{cardHeading}</div>

@@ -63,7 +63,7 @@ export function AuthScreen({
           referrerPolicy="no-referrer"
           className="absolute inset-0 h-full w-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#064E3B]/95 via-[#064E3B]/70 to-[#011A9C]/35" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#131D64]/95 via-[#0D61E8]/75 to-[#3A9DF3]/45" />
 
         <div className="relative z-10 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -81,7 +81,7 @@ export function AuthScreen({
                 type="button"
                 onClick={() => onChangeLanguage(code)}
                 className={`min-h-[34px] min-w-[36px] rounded-lg px-2 text-xs font-bold uppercase transition-colors ${
-                  language === code ? 'bg-[#D9B44A] text-[#064E3B]' : 'text-white/90 hover:bg-white/10'
+                  language === code ? 'bg-white text-[#131D64]' : 'text-white/90 hover:bg-white/10'
                 }`}
               >
                 {code}
@@ -164,7 +164,7 @@ export function AuthScreen({
                   href={FIREBASE_AUTH_CONSOLE_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#064E3B] px-3 text-xs font-bold text-white"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[var(--mfs-primary)] px-3 text-xs font-bold text-white"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
                   <span>
@@ -193,7 +193,7 @@ export function AuthScreen({
                 type="button"
                 data-testid="browse_offline_directory"
                 onClick={onBrowseOffline}
-                className="min-h-[48px] w-full rounded-full bg-[#064E3B] px-5 text-sm font-bold text-white hover:bg-[#087A50] transition-colors flex items-center justify-center gap-2 shadow-sm"
+                className="min-h-[48px] w-full rounded-full bg-[var(--mfs-primary)] px-5 text-sm font-bold text-white hover:bg-[var(--mfs-secondary)] transition-colors flex items-center justify-center gap-2 shadow-sm"
               >
                 <Users className="h-4 w-4 text-[#F0D98A]" />
                 <span>
