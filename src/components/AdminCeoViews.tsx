@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Crown,
   Eye,
@@ -9,9 +9,14 @@ import {
   Check,
   X,
   Plus,
+  Search,
+  Edit3,
+  Trash2,
+  Camera,
+  Users,
 } from 'lucide-react';
 import type { MfsStrings } from '../lib/i18n';
-import type { AppSettings, ApprovalRequest } from '../types/mfs';
+import type { AppSettings, ApprovalRequest, FamilyMember, LanguageCode } from '../types/mfs';
 import {
   changeCeoPassword,
   configureCeoCredentials,
@@ -24,6 +29,13 @@ import {
   listApprovalRequests,
   updateApprovalStatus,
 } from '../lib/firebase';
+import {
+  getMemberInitials,
+  getMemberSearchVariants,
+  getParentPrefix,
+  translateMemberText,
+} from '../lib/memberI18n';
+import { ConfirmModal, resizeImageToThumb } from './MfsPrimitives';
 
 const ALL_CARDS = [
   ['live', 'Live'],
@@ -48,10 +60,12 @@ export function CeoLoginView({
   strings,
   onSuccess,
   onBack,
+  titleOverride,
 }: {
   strings: MfsStrings;
   onSuccess: () => void;
-  onBack: () => void;
+  onBack?: () => void;
+  titleOverride?: string;
 }) {
   const configured = isCeoConfigured();
   const [loginId, setLoginId] = useState(getConfiguredCeoLoginId() || '');
@@ -87,17 +101,19 @@ export function CeoLoginView({
   return (
     <div dir={strings.dir} className="min-h-screen bg-[var(--mfs-bg)] flex items-center justify-center p-6">
       <div className="w-full max-w-md rounded-3xl border border-[#D9B44A]/50 bg-[var(--mfs-surface)] p-8 shadow-lg space-y-6">
-        <button type="button" onClick={onBack} className="min-h-[40px] text-sm font-semibold text-[var(--mfs-text-muted)] hover:text-[var(--mfs-text)] flex items-center gap-1.5">
-          <ArrowLeft className="h-4 w-4" />
-          <span>{strings.back}</span>
-        </button>
+        {onBack && (
+          <button type="button" onClick={onBack} className="min-h-[40px] text-sm font-semibold text-[var(--mfs-text-muted)] hover:text-[var(--mfs-text)] flex items-center gap-1.5">
+            <ArrowLeft className="h-4 w-4" />
+            <span>{strings.back}</span>
+          </button>
+        )}
 
         <div className="flex items-center gap-3.5">
           <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-[#F0D98A] to-[#A8831F] text-[#064E3B] flex items-center justify-center">
             <Crown className="h-6 w-6" />
           </div>
           <div>
-            <h2 className="text-xl font-extrabold text-[var(--mfs-text)]">{strings.ceoLoginTitle}</h2>
+            <h2 className="text-xl font-extrabold text-[var(--mfs-text)]">{titleOverride || strings.ceoLoginTitle}</h2>
             <p className="text-xs text-[var(--mfs-text-muted)]">
               {configured ? 'Enter CEO credentials protected with PBKDF2-SHA256.' : 'First-time setup: create your local PBKDF2-SHA256 CEO passcode.'}
             </p>
@@ -169,15 +185,29 @@ export function CeoLoginView({
 
 export function AdminPanelView({
   strings,
+  language = 'en',
   uid,
+  members = [],
+  canModifyMembers = false,
   settings,
   onChangeSettings,
+  onEditMember,
+  onDeleteMember,
+  onUpdateMemberPhoto,
+  onRequestGoogleSignIn,
   onLock,
 }: {
   strings: MfsStrings;
+  language?: LanguageCode;
   uid: string | null;
+  members?: FamilyMember[];
+  canModifyMembers?: boolean;
   settings: AppSettings;
   onChangeSettings: (next: Partial<AppSettings>) => void;
+  onEditMember?: (m: FamilyMember) => void;
+  onDeleteMember?: (m: FamilyMember) => Promise<void> | void;
+  onUpdateMemberPhoto?: (m: FamilyMember, thumbDataUrl: string) => Promise<void>;
+  onRequestGoogleSignIn?: () => void;
   onLock: () => void;
 }) {
   const [approvals, setApprovals] = useState<ApprovalRequest[]>([]);
@@ -187,6 +217,12 @@ export function AdminPanelView({
   const [curPwd, setCurPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
   const [pwdMsg, setPwdMsg] = useState('');
+
+  const [memberSearch, setMemberSearch] = useState('');
+  const [showAllMembers, setShowAllMembers] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<FamilyMember | null>(null);
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
+  const [adminStatusMsg, setAdminStatusMsg] = useState<string | null>(null);
 
   const loadApprovals = async () => {
     if (!uid) return;
@@ -200,6 +236,42 @@ export function AdminPanelView({
   useEffect(() => {
     loadApprovals();
   }, [uid]);
+
+  const filteredMembers = useMemo(() => {
+    const q = memberSearch.trim().toLowerCase();
+    if (!q) return members;
+    return members.filter((m) => {
+      const variants = [
+        ...getMemberSearchVariants(m.name),
+        ...getMemberSearchVariants(m.fatherName),
+        ...getMemberSearchVariants(m.branch),
+        ...getMemberSearchVariants(m.city),
+        m.phone || '',
+        m.nic || '',
+      ];
+      return variants.some((v) => v.toLowerCase().includes(q));
+    });
+  }, [members, memberSearch]);
+
+  const visibleMembers = showAllMembers ? filteredMembers : filteredMembers.slice(0, 40);
+
+  const handlePhotoUpload = async (m: FamilyMember, file: File) => {
+    if (!onUpdateMemberPhoto) return;
+    setUploadingId(m.id);
+    try {
+      const thumb = await resizeImageToThumb(file);
+      await onUpdateMemberPhoto(m, thumb);
+      setAdminStatusMsg(
+        language === 'ur'
+          ? `${translateMemberText(m.name, language)} کی تصویر اپ ڈیٹ ہو گئی۔`
+          : language === 'sd'
+          ? `${translateMemberText(m.name, language)} جي تصوير اپڊيٽ ٿي وئي.`
+          : `Updated photo for ${translateMemberText(m.name, language)}.`
+      );
+    } finally {
+      setUploadingId(null);
+    }
+  };
 
   const toggleCardVisibility = (id: string) => {
     const hidden = settings.cardConfig.hidden.includes(id)
@@ -229,7 +301,7 @@ export function AdminPanelView({
   };
 
   return (
-    <div className="space-y-6 pb-12 max-w-4xl">
+    <div className="space-y-6 pb-12 max-w-5xl">
       <div className="rounded-3xl p-6 text-white flex flex-wrap items-center justify-between gap-4 mfs-geometric-pattern" style={{ background: 'linear-gradient(135deg, #064E3B, #087A50)' }}>
         <div className="flex items-center gap-4">
           <div className="h-12 w-12 rounded-2xl bg-[#D9B44A] text-[#064E3B] flex items-center justify-center">
@@ -260,6 +332,154 @@ export function AdminPanelView({
           {pwdMsg && <p className="sm:col-span-3 text-xs font-semibold text-[#0F7A3E]">{pwdMsg}</p>}
         </form>
       )}
+
+      {/* Member Management (Edit & Delete moved exclusively here) */}
+      <section className="rounded-3xl border border-[#D9B44A]/50 bg-[var(--mfs-surface)] p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Users className="h-5 w-5 text-[var(--mfs-primary)]" />
+            <div>
+              <h3 className="text-base font-bold text-[var(--mfs-text)]">
+                {language === 'ur'
+                  ? `اراکین کا انتظام — ترمیم اور حذف (${filteredMembers.length})`
+                  : language === 'sd'
+                  ? `ميمبرن جو انتظام — ترميم ۽ ختم (${filteredMembers.length})`
+                  : `Member Management — Edit & Delete (${filteredMembers.length})`}
+              </h3>
+              <p className="text-xs text-[var(--mfs-text-muted)]">
+                {canModifyMembers
+                  ? language === 'ur'
+                    ? 'کسی بھی رکن میں ترمیم کریں، تصویر تبدیل کریں یا مستقل حذف کریں۔'
+                    : language === 'sd'
+                    ? 'ڪنهن به ميمبر ۾ ترميم ڪريو، تصوير بدلايو يا مستقل ختم ڪريو.'
+                    : 'Edit details, update photos, or permanently delete cloud family records.'
+                  : language === 'ur'
+                  ? 'کلاؤڈ ریکارڈز میں ترمیم یا حذف کرنے کے لیے گوگل اکاؤنٹ سے سائن ان کریں۔'
+                  : language === 'sd'
+                  ? 'ڪلائوڊ رڪارڊز ۾ ترميم يا ختم ڪرڻ لاءِ گوگل اڪائونٽ سان سائن ان ڪريو.'
+                  : 'Sign in with Google and upload records to edit or delete cloud members.'}
+              </p>
+            </div>
+          </div>
+
+          {!canModifyMembers && onRequestGoogleSignIn && (
+            <button
+              type="button"
+              onClick={onRequestGoogleSignIn}
+              className="min-h-[40px] rounded-xl bg-[var(--mfs-primary)] px-4 text-xs font-bold text-white"
+            >
+              {strings.signInWithGoogle}
+            </button>
+          )}
+        </div>
+
+        {adminStatusMsg && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800">
+            {adminStatusMsg}
+          </div>
+        )}
+
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 start-3.5 -translate-y-1/2 h-4 w-4 text-[var(--mfs-text-muted)]" />
+          <input
+            type="search"
+            value={memberSearch}
+            onChange={(e) => setMemberSearch(e.target.value)}
+            placeholder={strings.searchPlaceholder}
+            className="min-h-[46px] w-full rounded-xl border border-[var(--mfs-border)] bg-[var(--mfs-surface-muted)] ps-10 pe-4 text-sm"
+          />
+        </div>
+
+        <div className="divide-y divide-[var(--mfs-border)] rounded-2xl border border-[var(--mfs-border)] overflow-hidden">
+          {visibleMembers.length === 0 ? (
+            <div className="p-6 text-center text-sm text-[var(--mfs-text-muted)]">
+              {language === 'ur' ? 'کوئی رکن نہیں ملا۔' : language === 'sd' ? 'ڪو ميمبر نه مليو.' : 'No matching members found.'}
+            </div>
+          ) : (
+            visibleMembers.map((m) => {
+              const name = translateMemberText(m.name, language);
+              const father = translateMemberText(m.fatherName, language);
+              const branch = translateMemberText(m.branch, language);
+              const city = translateMemberText(m.city, language);
+              return (
+                <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 bg-[var(--mfs-surface)] px-4 py-3 hover:bg-[var(--mfs-surface-muted)]/60">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-[#D9B44A]/70 bg-[var(--mfs-primary)]/10 flex items-center justify-center text-xs font-extrabold text-[var(--mfs-primary)]">
+                      {m.photoThumb ? <img src={m.photoThumb} alt={name} className="h-full w-full object-cover" /> : getMemberInitials(name)}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-bold text-[var(--mfs-text)]">{name}</div>
+                      <div className="truncate text-xs text-[var(--mfs-text-muted)]">
+                        {[
+                          father ? `${getParentPrefix(m.gender, language)} ${father}` : '',
+                          branch,
+                          city,
+                        ].filter(Boolean).join(' · ') || '—'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {canModifyMembers && onUpdateMemberPhoto && (
+                      <label
+                        title={strings.uploadPhoto}
+                        className="min-h-[38px] min-w-[38px] cursor-pointer rounded-xl border border-[var(--mfs-border)] bg-[var(--mfs-surface)] flex items-center justify-center text-[var(--mfs-text)] hover:border-[#D9B44A]"
+                      >
+                        <Camera className="h-4 w-4" />
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={uploadingId === m.id}
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handlePhotoUpload(m, f);
+                            e.target.value = '';
+                          }}
+                          className="sr-only"
+                        />
+                      </label>
+                    )}
+                    <button
+                      type="button"
+                      disabled={!canModifyMembers || !onEditMember}
+                      onClick={() => onEditMember?.(m)}
+                      className="min-h-[38px] rounded-xl bg-[var(--mfs-primary)] px-3 text-xs font-bold text-white flex items-center gap-1.5 disabled:opacity-40"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                      <span>{strings.edit}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canModifyMembers || !onDeleteMember}
+                      onClick={() => setPendingDelete(m)}
+                      className="min-h-[38px] rounded-xl bg-[#DC4C4C] px-3 text-xs font-bold text-white flex items-center gap-1.5 disabled:opacity-40"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>{strings.delete}</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {filteredMembers.length > 40 && (
+          <button
+            type="button"
+            onClick={() => setShowAllMembers((v) => !v)}
+            className="min-h-[42px] w-full rounded-xl border border-[var(--mfs-border)] bg-[var(--mfs-surface-muted)] text-xs font-bold text-[var(--mfs-text)]"
+          >
+            {showAllMembers
+              ? language === 'ur' ? 'کم دکھائیں' : language === 'sd' ? 'گھٽ ڏيکاريو' : 'Show Fewer'
+              : language === 'ur'
+              ? `تمام ${filteredMembers.length} اراکین دکھائیں`
+              : language === 'sd'
+              ? `سڀ ${filteredMembers.length} ميمبر ڏيکاريو`
+              : `Show All ${filteredMembers.length} Members`}
+          </button>
+        )}
+      </section>
 
       {/* Approvals */}
       {uid && (
@@ -322,6 +542,34 @@ export function AdminPanelView({
           })}
         </div>
       </section>
+
+      <ConfirmModal
+        open={Boolean(pendingDelete)}
+        title={strings.confirmDelete}
+        description={
+          pendingDelete
+            ? `${translateMemberText(pendingDelete.name, language)} — ${strings.confirmDeleteDesc}`
+            : strings.confirmDeleteDesc
+        }
+        confirmLabel={strings.delete}
+        cancelLabel={strings.cancel}
+        danger
+        onConfirm={async () => {
+          const target = pendingDelete;
+          setPendingDelete(null);
+          if (target && onDeleteMember) {
+            await onDeleteMember(target);
+            setAdminStatusMsg(
+              language === 'ur'
+                ? `${translateMemberText(target.name, language)} کا ریکارڈ حذف کر دیا گیا۔`
+                : language === 'sd'
+                ? `${translateMemberText(target.name, language)} جو رڪارڊ ختم ڪيو ويو.`
+                : `Deleted ${translateMemberText(target.name, language)}.`
+            );
+          }
+        }}
+        onCancel={() => setPendingDelete(null)}
+      />
     </div>
   );
 }

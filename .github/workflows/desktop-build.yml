@@ -1,0 +1,181 @@
+name: Build MFS91 & Admin Windows PC Apps
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build Windows Installers (MFS91 & MFS91 Admin)
+    runs-on: windows-latest
+    timeout-minutes: 25
+
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install project dependencies
+        shell: bash
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Build web bundle (User Mode)
+        shell: bash
+        run: |
+          rm -rf dist desktop-stage/dist-user
+          npm run build
+          test -s dist/index.html
+          mkdir -p desktop-stage/dist-user
+          cp -r dist/. desktop-stage/dist-user/
+
+      - name: Build web bundle (Admin Mode)
+        shell: bash
+        env:
+          VITE_APP_MODE: admin
+        run: |
+          rm -rf dist desktop-stage/dist-admin
+          npm run build
+          test -s dist/index.html
+          mkdir -p desktop-stage/dist-admin
+          cp -r dist/. desktop-stage/dist-admin/
+
+      - name: Prepare isolated Electron packaging workspace
+        shell: bash
+        run: |
+          mkdir -p desktop-stage/app build-out/user build-out/admin
+          cp electron/main.cjs desktop-stage/app/main.cjs
+          cp electron/icon.ico desktop-stage/app/icon.ico
+          cp electron/icon.png desktop-stage/app/icon.png
+          cat > desktop-stage/app/package.json << 'EOF'
+          {
+            "name": "mfs91-desktop",
+            "productName": "MFS91",
+            "version": "1.0.4",
+            "description": "MFS91 Mahesar Family System Desktop App",
+            "author": "MFS91",
+            "main": "main.cjs"
+          }
+          EOF
+          cd desktop-stage/app
+          npm install --no-audit --no-fund --save-dev electron@33.4.5 electron-builder@25.1.8
+
+      - name: Build MFS91 Windows Installer & Portable EXE
+        shell: bash
+        run: |
+          cd desktop-stage/app
+          rm -rf dist release
+          mkdir -p dist
+          cp -r ../dist-user/. dist/
+          node << 'EOF'
+          const fs = require('fs');
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          pkg.name = 'mfs91-desktop';
+          pkg.productName = 'MFS91';
+          pkg.description = 'MFS91 Mahesar Family System Desktop App';
+          pkg.build = {
+            appId: 'com.gms5app.mfs91',
+            productName: 'MFS91',
+            directories: { output: 'release' },
+            files: ['main.cjs', 'dist/**/*', 'icon.ico', 'icon.png'],
+            win: {
+              icon: 'icon.ico',
+              target: ['nsis', 'portable']
+            },
+            nsis: {
+              oneClick: false,
+              perMachine: false,
+              allowToChangeInstallationDirectory: true,
+              createDesktopShortcut: true,
+              createStartMenuShortcut: true,
+              shortcutName: 'MFS91',
+              artifactName: 'MFS91-Setup-${version}-x64.exe'
+            },
+            portable: {
+              artifactName: 'MFS91-Portable-${version}-x64.exe'
+            }
+          };
+          fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
+          EOF
+          npx electron-builder --win --x64 --publish never
+          cp release/*.exe ../../build-out/user/
+          ls -lh ../../build-out/user/
+
+      - name: Build MFS91 Admin Windows Installer & Portable EXE
+        shell: bash
+        run: |
+          cd desktop-stage/app
+          rm -rf dist release
+          mkdir -p dist
+          cp -r ../dist-admin/. dist/
+          node << 'EOF'
+          const fs = require('fs');
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          pkg.name = 'mfs91-admin-desktop';
+          pkg.productName = 'MFS91 Admin';
+          pkg.description = 'MFS91 Admin Panel Desktop App';
+          pkg.build = {
+            appId: 'com.gms5app.mfs91.admin',
+            productName: 'MFS91 Admin',
+            directories: { output: 'release' },
+            files: ['main.cjs', 'dist/**/*', 'icon.ico', 'icon.png'],
+            win: {
+              icon: 'icon.ico',
+              target: ['nsis', 'portable']
+            },
+            nsis: {
+              oneClick: false,
+              perMachine: false,
+              allowToChangeInstallationDirectory: true,
+              createDesktopShortcut: true,
+              createStartMenuShortcut: true,
+              shortcutName: 'MFS91 Admin',
+              artifactName: 'MFS91-Admin-Setup-${version}-x64.exe'
+            },
+            portable: {
+              artifactName: 'MFS91-Admin-Portable-${version}-x64.exe'
+            }
+          };
+          fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
+          EOF
+          npx electron-builder --win --x64 --publish never
+          cp release/*.exe ../../build-out/admin/
+          ls -lh ../../build-out/admin/
+
+      - name: Write desktop build summary
+        shell: bash
+        run: |
+          echo "## MFS91 Windows PC/Laptop Build Output" >> "$GITHUB_STEP_SUMMARY"
+          echo "### MFS91 User Desktop App" >> "$GITHUB_STEP_SUMMARY"
+          ls -lh build-out/user/ >> "$GITHUB_STEP_SUMMARY"
+          echo "### MFS91 Admin Panel Desktop App" >> "$GITHUB_STEP_SUMMARY"
+          ls -lh build-out/admin/ >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload MFS91 Windows Desktop (.exe)
+        uses: actions/upload-artifact@v4
+        with:
+          name: MFS91-Windows-Desktop
+          path: build-out/user/*.exe
+          if-no-files-found: error
+
+      - name: Upload MFS91 Admin Windows Desktop (.exe)
+        uses: actions/upload-artifact@v4
+        with:
+          name: MFS91-Admin-Windows-Desktop
+          path: build-out/admin/*.exe
+          if-no-files-found: error

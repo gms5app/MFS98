@@ -121,13 +121,15 @@ function Mfs98App() {
   const [members, setMembers] = useState<FamilyMember[]>([]);
   const [loadingData, setLoadingData] = useState(false);
 
-  const [route, setRoute] = useState<RouteId>('home');
+  const isAdminBuild = import.meta.env.VITE_APP_MODE === 'admin';
+  const [route, setRoute] = useState<RouteId>(isAdminBuild ? 'admin_panel' : 'home');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [selectedMember, setSelectedMember] = useState<FamilyMember | null>(null);
   const [editingMember, setEditingMember] = useState<FamilyMember | null>(null);
+  const [editingFromAdmin, setEditingFromAdmin] = useState(false);
   const [ceoUnlocked, setCeoUnlocked] = useState(false);
-  const [showCeoWhenSignedOut, setShowCeoWhenSignedOut] = useState(false);
+  const [showCeoWhenSignedOut, setShowCeoWhenSignedOut] = useState(isAdminBuild);
   const [offlineMode, setOfflineMode] = useState(false);
   const [uploadingBuiltIn, setUploadingBuiltIn] = useState(false);
   const [uploadBannerMsg, setUploadBannerMsg] = useState<string | null>(null);
@@ -357,13 +359,16 @@ function Mfs98App() {
       setProfile((p) => (p ? { ...p, lastBackupAt: ts } : p));
     }
     const fresh = (await listMembers(user.uid)).find((m) => m.id === id);
-    if (fresh) {
+    if (editingFromAdmin) {
+      setRoute('admin_panel');
+    } else if (fresh) {
       setSelectedMember(fresh);
       setRoute('member_detail');
     } else {
       setRoute('members');
     }
     setEditingMember(null);
+    setEditingFromAdmin(false);
   };
 
   const handleDeleteMember = async (m: FamilyMember) => {
@@ -371,15 +376,14 @@ function Mfs98App() {
     await removeMember(user.uid, m.id);
     await logAuditAction(user.uid, 'DELETE', 'Member', `Deleted ${m.name}`);
     await refreshMembers();
-    setSelectedMember(null);
-    setRoute('members');
+    if (selectedMember?.id === m.id) setSelectedMember(null);
   };
 
   const handleUpdatePhoto = async (m: FamilyMember, thumb: string) => {
     if (!user) return;
     await saveMember(user.uid, { ...m, photoThumb: thumb }, true);
     await refreshMembers();
-    setSelectedMember({ ...m, photoThumb: thumb });
+    if (selectedMember?.id === m.id) setSelectedMember({ ...m, photoThumb: thumb });
   };
 
   const openCategory = (category: string) => {
@@ -403,19 +407,23 @@ function Mfs98App() {
     );
   }
 
-  // Signed-out CEO Login flow
+  // Signed-out CEO Login flow (also default startup for standalone MFS91 Admin build)
   if (!user && showCeoWhenSignedOut) {
     if (ceoUnlocked) {
       return (
-        <div dir={strings.dir} className="min-h-screen bg-[var(--mfs-bg)] p-6 max-w-5xl mx-auto">
+        <div dir={strings.dir} className="min-h-screen bg-[var(--mfs-bg)] p-4 sm:p-6 max-w-5xl mx-auto">
           <AdminPanelView
             strings={strings}
+            language={settings.language}
             uid={null}
+            members={MFS98_BACKUP_MEMBERS}
+            canModifyMembers={false}
             settings={settings}
             onChangeSettings={updateSettings}
+            onRequestGoogleSignIn={handleSignIn}
             onLock={() => {
               setCeoUnlocked(false);
-              setShowCeoWhenSignedOut(false);
+              if (!isAdminBuild) setShowCeoWhenSignedOut(false);
             }}
           />
         </div>
@@ -424,8 +432,26 @@ function Mfs98App() {
     return (
       <CeoLoginView
         strings={strings}
-        onSuccess={() => setCeoUnlocked(true)}
-        onBack={() => setShowCeoWhenSignedOut(false)}
+        titleOverride={isAdminBuild ? 'MFS91 Admin Panel' : undefined}
+        onSuccess={() => {
+          setCeoUnlocked(true);
+          if (isAdminBuild) setRoute('admin_panel');
+        }}
+        onBack={isAdminBuild ? undefined : () => setShowCeoWhenSignedOut(false)}
+      />
+    );
+  }
+
+  // Standalone Admin build: require CEO passcode even when Google user session is active
+  if (isAdminBuild && user && !ceoUnlocked) {
+    return (
+      <CeoLoginView
+        strings={strings}
+        titleOverride="MFS91 Admin Panel"
+        onSuccess={() => {
+          setCeoUnlocked(true);
+          setRoute('admin_panel');
+        }}
       />
     );
   }
@@ -749,9 +775,7 @@ function Mfs98App() {
                   privacyHideDetails={settings.privacyHideDetails}
                   readOnly={isReadOnlyDirectory}
                   onBack={() => setRoute('members')}
-                  onEdit={(m) => { setEditingMember(m); setRoute('add'); }}
-                  onDelete={handleDeleteMember}
-                  onUpdatePhoto={handleUpdatePhoto}
+                  onOpenAdminPanel={openAdmin}
                 />
               )}
 
@@ -761,7 +785,12 @@ function Mfs98App() {
                   initial={editingMember}
                   allMembers={displayMembers}
                   autoSingleOver18={settings.autoSingleOver18}
-                  onCancel={() => setRoute(editingMember ? 'member_detail' : 'home')}
+                  onCancel={() => {
+                    const returnToAdmin = editingFromAdmin;
+                    setEditingFromAdmin(false);
+                    setEditingMember(null);
+                    setRoute(returnToAdmin ? 'admin_panel' : editingMember ? 'member_detail' : 'home');
+                  }}
                   onSave={handleSaveMember}
                 />
               )}
@@ -850,12 +879,23 @@ function Mfs98App() {
               {route === 'admin_panel' && (
                 <AdminPanelView
                   strings={strings}
+                  language={settings.language}
                   uid={user?.uid || null}
+                  members={displayMembers}
+                  canModifyMembers={Boolean(user && !isReadOnlyDirectory)}
                   settings={settings}
                   onChangeSettings={updateSettings}
+                  onEditMember={(m) => {
+                    setEditingMember(m);
+                    setEditingFromAdmin(true);
+                    setRoute('add');
+                  }}
+                  onDeleteMember={handleDeleteMember}
+                  onUpdateMemberPhoto={handleUpdatePhoto}
+                  onRequestGoogleSignIn={handleSignIn}
                   onLock={() => {
                     setCeoUnlocked(false);
-                    setRoute('settings');
+                    setRoute(isAdminBuild ? 'admin_panel' : 'settings');
                   }}
                 />
               )}

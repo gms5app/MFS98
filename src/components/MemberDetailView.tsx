@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { ArrowLeft, Edit3, Phone, MessageCircle, Printer, Trash2, Camera } from 'lucide-react';
+import { ArrowLeft, Phone, MessageCircle, Printer, ShieldCheck } from 'lucide-react';
 import type { MfsStrings } from '../lib/i18n';
 import type { FamilyMember, LanguageCode } from '../types/mfs';
 import { computeMemberAge } from '../lib/familyStats';
@@ -11,7 +10,6 @@ import {
   translateMemberStatus,
   translateMemberText,
 } from '../lib/memberI18n';
-import { ConfirmModal, resizeImageToThumb } from './MfsPrimitives';
 
 export function MemberDetailView({
   strings,
@@ -20,9 +18,7 @@ export function MemberDetailView({
   privacyHideDetails,
   readOnly = false,
   onBack,
-  onEdit,
-  onDelete,
-  onUpdatePhoto,
+  onOpenAdminPanel,
 }: {
   strings: MfsStrings;
   language: LanguageCode;
@@ -30,27 +26,10 @@ export function MemberDetailView({
   privacyHideDetails: boolean;
   readOnly?: boolean;
   onBack: () => void;
-  onEdit: (m: FamilyMember) => void;
-  onDelete: (m: FamilyMember) => void;
-  onUpdatePhoto: (m: FamilyMember, thumbDataUrl: string) => Promise<void>;
+  onOpenAdminPanel?: () => void;
 }) {
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [uploading, setUploading] = useState(false);
   const age = computeMemberAge(member);
   const hiddenLabel = language === 'ur' ? 'پوشیدہ' : language === 'sd' ? 'لڪايل' : 'Hidden';
-
-  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploading(true);
-    try {
-      const thumb = await resizeImageToThumb(file);
-      await onUpdatePhoto(member, thumb);
-    } finally {
-      setUploading(false);
-      e.target.value = '';
-    }
-  };
 
   const rows = (items: Array<[string, string | number | undefined]>) =>
     items.filter(([, v]) => v !== undefined && String(v).trim() !== '');
@@ -125,25 +104,17 @@ export function MemberDetailView({
             <Printer className="h-4 w-4" />
             <span className="hidden sm:inline">{strings.printCard}</span>
           </button>
-          {!readOnly && (
-            <>
-              <button
-                type="button"
-                onClick={() => onEdit(member)}
-                className="min-h-[44px] rounded-xl bg-[var(--mfs-primary)] px-4 text-sm font-semibold text-white flex items-center gap-2"
-              >
-                <Edit3 className="h-4 w-4" />
-                <span>{strings.edit}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmOpen(true)}
-                className="min-h-[44px] rounded-xl bg-[#DC4C4C] px-4 text-sm font-semibold text-white flex items-center gap-2"
-              >
-                <Trash2 className="h-4 w-4" />
-                <span className="hidden sm:inline">{strings.delete}</span>
-              </button>
-            </>
+          {onOpenAdminPanel && !readOnly && (
+            <button
+              type="button"
+              onClick={onOpenAdminPanel}
+              className="min-h-[44px] rounded-xl border border-[#D9B44A]/70 bg-[#FFF8E6] px-4 text-sm font-bold text-[#064E3B] flex items-center gap-2"
+            >
+              <ShieldCheck className="h-4 w-4 text-[#A8831F]" />
+              <span className="hidden sm:inline">
+                {language === 'ur' ? 'ایڈمن پینل (ترمیم / حذف)' : language === 'sd' ? 'ايڊمن پينل (ترميم / ختم)' : 'Manage in Admin Panel'}
+              </span>
+            </button>
           )}
         </div>
       </div>
@@ -159,12 +130,6 @@ export function MemberDetailView({
                 getMemberInitials(displayName)
               )}
             </div>
-            {!readOnly && (
-              <label className="no-print absolute bottom-0 end-0 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[var(--mfs-primary)] text-white shadow-md hover:opacity-90">
-                <Camera className="h-4 w-4" />
-                <input type="file" accept="image/*" onChange={handlePhotoChange} className="sr-only" disabled={uploading} />
-              </label>
-            )}
           </div>
 
           <div className="flex-1 text-center sm:text-start">
@@ -206,6 +171,17 @@ export function MemberDetailView({
                 </a>
               )}
             </div>
+
+            <div className="no-print mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--mfs-text-muted)]">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#A8831F]" />
+              <span>
+                {language === 'ur'
+                  ? 'رکن میں ترمیم یا حذف کرنے کی سہولت صرف سی ای او / ایڈمن پینل میں دستیاب ہے۔'
+                  : language === 'sd'
+                  ? 'ميمبر ۾ ترميم يا ختم ڪرڻ جي سهولت صرف سي اي او / ايڊمن پينل ۾ دستياب آهي.'
+                  : 'Member editing and deletion are managed inside the CEO / Admin Panel.'}
+              </span>
+            </div>
           </div>
         </div>
       </div>
@@ -219,20 +195,6 @@ export function MemberDetailView({
           <DetailSection title={strings.deathSection} items={deathInfo} danger />
         )}
       </div>
-
-      <ConfirmModal
-        open={confirmOpen}
-        title={strings.confirmDelete}
-        description={strings.confirmDeleteDesc}
-        confirmLabel={strings.delete}
-        cancelLabel={strings.cancel}
-        danger
-        onConfirm={() => {
-          setConfirmOpen(false);
-          onDelete(member);
-        }}
-        onCancel={() => setConfirmOpen(false)}
-      />
     </div>
   );
 }
