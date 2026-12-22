@@ -12,11 +12,11 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icon.svg'],
+        includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'app-logo.png'],
         manifest: {
           id: '/',
-          name: 'MFS98 — Mahesar Family System',
-          short_name: 'MFS98',
+          name: 'MFS91 — Mahesar Family System',
+          short_name: 'MFS91',
           description: 'Mahesar Family System & Directory — tri-lingual (EN/UR/SD) family records, lineage tree, tools hub, and cloud sync.',
           theme_color: '#087A50',
           background_color: '#064E3B',

@@ -130,7 +130,7 @@ function GeminiChatPanel() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') send(); }}
-          placeholder="Message the MFS98 assistant..."
+          placeholder="Message the MFS91 assistant..."
           className="min-h-[46px] flex-1 rounded-xl border border-[var(--mfs-border)] bg-[var(--mfs-surface-muted)] px-4 text-sm"
         />
         <button type="button" onClick={send} disabled={loading} className="min-h-[46px] rounded-xl bg-[var(--mfs-primary)] px-5 text-sm font-bold text-white flex items-center gap-2 disabled:opacity-60">

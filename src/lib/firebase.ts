@@ -154,7 +154,7 @@ function normalizeAuthError(err: unknown): AuthActionError {
   if (code === 'auth/popup-blocked') {
     return new AuthActionError(
       'auth/popup-blocked',
-      'Sign-in popup was blocked. Allow popups or open MFS98 in Chrome to sign in.',
+      'Sign-in popup was blocked. Allow popups or open MFS91 in Chrome to sign in.',
       host
     );
   }
@@ -171,7 +171,7 @@ function normalizeAuthError(err: unknown): AuthActionError {
   ) {
     return new AuthActionError(
       'auth/disallowed-useragent',
-      'Google blocks sign-in inside embedded Android WebViews. Open MFS98 in Chrome (Install App / PWA) to link your Google account.',
+      'Google blocks sign-in inside embedded Android WebViews. Open MFS91 in Chrome (Install App / PWA) to link your Google account.',
       host
     );
   }

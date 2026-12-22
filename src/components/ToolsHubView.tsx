@@ -499,7 +499,7 @@ function FamilyMapTool({
 
 function MemberCardEditor({ language, members }: { language: LanguageCode; members: FamilyMember[] }) {
   const [selectedId, setSelectedId] = useState(members[0]?.id ?? '');
-  const [cardHeading, setCardHeading] = useState('MFS98 Family Identity Card');
+  const [cardHeading, setCardHeading] = useState('MFS91 Family Identity Card');
   const member = members.find((m) => m.id === selectedId);
   const displayName = member ? translateMemberText(member.name, language) : '';
 

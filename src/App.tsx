@@ -397,7 +397,7 @@ function Mfs98App() {
       <div className="min-h-screen bg-[var(--mfs-bg)] flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
           <MfsLogo size={56} />
-          <div className="text-sm font-semibold text-[var(--mfs-text-muted)]">Loading MFS98...</div>
+          <div className="text-sm font-semibold text-[var(--mfs-text-muted)]">Loading MFS91...</div>
         </div>
       </div>
     );
@@ -923,7 +923,7 @@ function Mfs98App() {
                 </div>
                 <button type="button" onClick={() => setDrawerOpen(false)} className="h-9 w-9 rounded-xl bg-white/10 flex items-center justify-center"><X className="h-5 w-5" /></button>
               </div>
-              <div className="mt-3 text-lg font-extrabold truncate">{profile?.displayName || user?.displayName || 'MFS98 Directory'}</div>
+              <div className="mt-3 text-lg font-extrabold truncate">{profile?.displayName || user?.displayName || 'MFS91 Directory'}</div>
               <div className="text-xs text-[#F0D98A] truncate">{user?.email || (settings.language === 'ur' ? 'آف لائن موڈ' : settings.language === 'sd' ? 'آف لائن موڊ' : 'Offline Mode')}</div>
             </div>
             <div className="h-1 w-full bg-[#D9B44A]" />

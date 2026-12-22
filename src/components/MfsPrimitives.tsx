@@ -1,27 +1,27 @@
 import React, { useEffect, useState } from 'react';
 import { ShieldAlert, X } from 'lucide-react';
 
-export const MFS_LOGO_URL = '/src/assets/images/mfs98_emblem_1797854236110.jpg';
+export const MFS_LOGO_URL = '/app-logo.png';
 export const MFS_COURTYARD_URL = '/src/assets/images/heritage_courtyard_1797854236119.jpg';
 
 export function MfsLogo({ size = 40, className = '' }: { size?: number; className?: string }) {
   const [failed, setFailed] = useState(false);
   return (
     <div
-      className={`shrink-0 overflow-hidden rounded-xl border border-[#D9B44A]/50 bg-[#011A9C] flex items-center justify-center shadow-sm ${className}`}
+      className={`shrink-0 overflow-hidden rounded-xl border border-white/40 bg-white flex items-center justify-center shadow-sm ${className}`}
       style={{ width: size, height: size }}
     >
       {!failed ? (
         <img
           src={MFS_LOGO_URL}
-          alt="MFS98 emblem"
+          alt="MFS91 logo"
           referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
-          className="h-full w-full object-cover"
+          className="h-full w-full object-contain"
         />
       ) : (
-        <span className="font-bold text-[#F0D98A] tracking-tight" style={{ fontSize: Math.max(10, size * 0.3) }}>
-          M98
+        <span className="font-bold text-[#011A9C] tracking-tight" style={{ fontSize: Math.max(10, size * 0.3) }}>
+          M91
         </span>
       )}
     </div>
