@@ -94,57 +94,55 @@ jobs:
           MFS98_KEY_PASSWORD: ${{ secrets.MFS98_KEY_PASSWORD }}
         run: ./gradlew bundleRelease --no-daemon --stacktrace
 
-      - name: Verify non-empty outputs and summarize sizes
+      - name: Verify APK signatures and non-empty outputs
         run: |
           mkdir -p build-artifacts
           DEBUG_APK="android/app/build/outputs/apk/debug/app-debug.apk"
-          RELEASE_SIGNED_APK="android/app/build/outputs/apk/release/app-release.apk"
-          RELEASE_UNSIGNED_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          RELEASE_APK="android/app/build/outputs/apk/release/app-release.apk"
           RELEASE_AAB="android/app/build/outputs/bundle/release/app-release.aab"
 
           test -s "$DEBUG_APK"
-          cp "$DEBUG_APK" build-artifacts/MFS98.apk
-          cp "$DEBUG_APK" build-artifacts/app-debug.apk
+          test -s "$RELEASE_APK"
+          test -s "$RELEASE_AAB"
 
-          if [ -s "$RELEASE_SIGNED_APK" ]; then
-            cp "$RELEASE_SIGNED_APK" build-artifacts/app-release.apk
-            RELEASE_LABEL="app-release.apk (signed)"
-          elif [ -s "$RELEASE_UNSIGNED_APK" ]; then
-            cp "$RELEASE_UNSIGNED_APK" build-artifacts/app-release-unsigned.apk
-            RELEASE_LABEL="app-release-unsigned.apk (unsigned)"
-          else
-            echo "ERROR: Release APK not found!"
-            exit 1
+          cp "$DEBUG_APK" build-artifacts/MFS98-debug.apk
+          cp "$RELEASE_APK" build-artifacts/MFS98.apk
+          cp "$RELEASE_AAB" build-artifacts/MFS98-release.aab
+
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          echo "=== Verifying MFS98.apk signature ==="
+          "$APKSIGNER" verify --print-certs build-artifacts/MFS98.apk
+          echo "=== Verifying MFS98-debug.apk signature ==="
+          "$APKSIGNER" verify --print-certs build-artifacts/MFS98-debug.apk
+
+          SIGN_MODE="release keystore"
+          if [ "${{ steps.keystore.outputs.signed }}" != "true" ]; then
+            SIGN_MODE="debug-signed fallback (installable on phones; add keystore secrets for Play Store)"
           fi
 
-          test -s "$RELEASE_AAB"
-          cp "$RELEASE_AAB" build-artifacts/app-release.aab
-
           echo "## MFS98 Android Build Output" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Debug APK (install directly on phone):** \`MFS98.apk\` / \`app-debug.apk\` ($(du -h build-artifacts/app-debug.apk | cut -f1))" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Release APK:** \`$RELEASE_LABEL\` ($(du -h build-artifacts/app-release*.apk | cut -f1))" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Play Store Bundle:** \`app-release.aab\` ($(du -h build-artifacts/app-release.aab | cut -f1))" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Installable APK (Release build):** \`MFS98.apk\` ($(du -h build-artifacts/MFS98.apk | cut -f1)) — $SIGN_MODE" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Debug APK:** \`MFS98-debug.apk\` ($(du -h build-artifacts/MFS98-debug.apk | cut -f1))" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Play Store Bundle:** \`MFS98-release.aab\` ($(du -h build-artifacts/MFS98-release.aab | cut -f1))" >> "$GITHUB_STEP_SUMMARY"
           ls -lh build-artifacts/
 
-      - name: Upload MFS98 Debug APK Artifact
+      - name: Upload MFS98 Installable APK (MFS98.apk)
+        uses: actions/upload-artifact@v4
+        with:
+          name: MFS98-install-apk
+          path: build-artifacts/MFS98.apk
+          if-no-files-found: error
+
+      - name: Upload MFS98 Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: MFS98-debug-apk
-          path: |
-            build-artifacts/MFS98.apk
-            build-artifacts/app-debug.apk
+          path: build-artifacts/MFS98-debug.apk
           if-no-files-found: error
 
-      - name: Upload MFS98 Release APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: MFS98-release-apk
-          path: build-artifacts/app-release*.apk
-          if-no-files-found: error
-
-      - name: Upload MFS98 Play Store AAB Artifact
+      - name: Upload MFS98 Play Store AAB
         uses: actions/upload-artifact@v4
         with:
           name: MFS98-release-aab
-          path: build-artifacts/app-release.aab
+          path: build-artifacts/MFS98-release.aab
           if-no-files-found: error

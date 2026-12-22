@@ -7,8 +7,9 @@ android {
         applicationId "com.gms5app.mfs98"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "1.0.1"
+        multiDexEnabled true
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -29,12 +30,17 @@ android {
         }
     }
     buildTypes {
+        debug {
+            debuggable true
+            minifyEnabled false
+        }
         release {
             minifyEnabled false
             shrinkResources false
-            if (hasReleaseKeystore) {
-                signingConfig signingConfigs.release
-            }
+            // Always produce a signed, installable APK: use the real release keystore
+            // when configured via secrets, otherwise fall back to the debug signing key
+            // so Android never rejects the APK as "unsigned / App not installed".
+            signingConfig hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
